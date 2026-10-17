@@ -74,7 +74,7 @@ class ProtocolTests(unittest.IsolatedAsyncioTestCase):
 
         # No server is running: if the library tried to connect first,
         # this would be a `PJLinkNoConnectionError` instead.
-        link = client_for(unused_port(), timeout_seconds=0.5)
+        link = client_for(unused_port())
         with pytest.raises(aiopjlink2.PJLinkProtocolError) as err:
             await link._transmit(PJCommand("abcd", "?", PJClass.ONE))
         assert str(err.value) == "command is not uppercase"
@@ -82,7 +82,7 @@ class ProtocolTests(unittest.IsolatedAsyncioTestCase):
     @staticmethod
     async def test_oversized_command_rejected_before_connecting() -> None:
         """The UTF-8 byte limit is checked, and bad input never reaches the network."""
-        link = client_for(unused_port(), timeout_seconds=0.5)
+        link = client_for(unused_port())
         with pytest.raises(aiopjlink2.PJLinkProtocolError) as err:
             await link._transmit(PJCommand("NAME", "é" * 65, PJClass.ONE))
         assert str(err.value) == "command param is larger than 128 bytes"
@@ -190,7 +190,7 @@ class ProtocolTests(unittest.IsolatedAsyncioTestCase):
         """A projector that sends CRLF keeps the later command from choking on the leftover LF."""
         async with mock_tcp_pjlink() as server:
             server.open_and_send(b"PJLINK 0\r\n")
-            client = server.client(timeout_seconds=0.5)
+            client = server.client()
 
             async with server.when(b"%1POWR ?\r", respond_with=b"%1POWR=1\r\n"):
                 assert await client.power.get()
@@ -209,7 +209,7 @@ class ProtocolTests(unittest.IsolatedAsyncioTestCase):
             writer.close()
 
         async with raw_tcp_server(hang_up) as server:
-            client = server.client(timeout_seconds=0.5)
+            client = server.client()
             with pytest.raises(aiopjlink2.PJLinkConnectionClosedError):
                 await client.power.get()
 
@@ -244,6 +244,6 @@ class ProtocolTests(unittest.IsolatedAsyncioTestCase):
             writer.close()
 
         async with raw_tcp_server(send_garbage) as server:
-            client = server.client(timeout_seconds=0.5)
+            client = server.client()
             with pytest.raises(aiopjlink2.PJLinkProtocolError):
                 await client.power.get()

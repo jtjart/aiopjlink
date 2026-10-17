@@ -146,7 +146,7 @@ class AuthTests(unittest.IsolatedAsyncioTestCase):
             writer.close()
 
         async with raw_tcp_server(hang_up) as server:
-            link = server.client(password="wrong", timeout_seconds=2.0)
+            link = server.client(password="wrong")
             with pytest.raises(aiopjlink2.PJLinkAuthenticationError):
                 await link.power.get()
 
@@ -166,7 +166,7 @@ class AuthTests(unittest.IsolatedAsyncioTestCase):
             raise aiopjlink2.PJLinkConnectionClosedError(msg)
 
         async with raw_tcp_server(handler) as server:
-            link = server.client(timeout_seconds=0.5)
+            link = server.client()
             with (
                 patch.object(aiopjlink2.PJLink, "_send", fail_send),
                 pytest.raises(aiopjlink2.PJLinkConnectionClosedError),
@@ -190,12 +190,7 @@ class AuthTests(unittest.IsolatedAsyncioTestCase):
             writer.close()
 
         async with raw_tcp_server(handler) as server:
-            link = server.client(
-                password="abc123",
-                timeout_seconds=0.5,
-                persistent=False,
-                authentication=aiopjlink2.PJAuth.MD5,
-            )
+            link = server.client(password="abc123", persistent=False, authentication=aiopjlink2.PJAuth.MD5)
             await link.power.get()
             with pytest.raises(aiopjlink2.PJLinkConnectionClosedError):
                 await link.power.get()
