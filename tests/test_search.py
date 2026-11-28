@@ -19,7 +19,7 @@ from unittest import mock
 
 import aiopjlink2
 from aiopjlink2._protocol import SEARCH_REQUEST, parse_search_response
-from aiopjlink2._search import _SearchProtocol
+from aiopjlink2._search import _MAX_SEARCH_RESULTS, _SearchProtocol
 from aiopjlink2._udp import source_address
 from mock_projector import LOCALHOST, ipv6_loopback_available, search_all, unused_udp_port
 
@@ -64,6 +64,11 @@ async def udp_projector(
         yield protocol
     finally:
         transport.close()
+
+
+def numbered_answer(number: int) -> bytes:
+    """The answer of the `number`th made-up projector: each has a MAC address of its own."""
+    return f"%2ACKN=00:11:22:33:{number // 256:02x}:{number % 256:02x}\r".encode()
 
 
 def search_arguments(server: UdpProjector, **overrides: Any) -> dict[str, Any]:
@@ -183,6 +188,31 @@ class SearchTests(unittest.IsolatedAsyncioTestCase):
         async with udp_projector(ACKN, ACKN, b"%2ACKN=00:11:22:33:44:55\r") as server:
             results = await search_all(**search_arguments(server))
         self.assertEqual(len(results), 1)
+
+    async def test_a_flood_of_answers_cannot_use_up_memory(self) -> None:
+        """Answers with made-up MAC addresses are dropped beyond the limit: the first ones are the ones kept."""
+        queue: asyncio.Queue[aiopjlink2.SearchResult] = asyncio.Queue()
+        protocol = _SearchProtocol(queue)
+        dropped = 5
+        with self.assertLogs("aiopjlink2", level="DEBUG") as logs:
+            for number in range(_MAX_SEARCH_RESULTS + dropped):
+                protocol.datagram_received(numbered_answer(number), (LOCALHOST, 4352))
+        self.assertEqual(queue.qsize(), _MAX_SEARCH_RESULTS)
+        self.assertEqual(queue.get_nowait().mac_address, "00:11:22:33:00:00")
+        self.assertEqual(sum("dropping search response" in line for line in logs.output), dropped)
+
+    async def test_a_repeat_is_still_a_repeat_when_the_limit_is_reached(self) -> None:
+        """A projector that answered in time is not reported as dropped when it answers again."""
+        queue: asyncio.Queue[aiopjlink2.SearchResult] = asyncio.Queue()
+        protocol = _SearchProtocol(queue)
+        for number in range(_MAX_SEARCH_RESULTS):
+            protocol.datagram_received(numbered_answer(number), (LOCALHOST, 4352))
+        with self.assertLogs("aiopjlink2", level="DEBUG") as logs:
+            protocol.datagram_received(numbered_answer(0), (LOCALHOST, 4352))
+        self.assertEqual(queue.qsize(), _MAX_SEARCH_RESULTS)
+        output = "\n".join(logs.output)
+        self.assertIn("ignoring repeated search response", output)
+        self.assertNotIn("dropping", output)
 
     async def test_other_datagrams_are_ignored(self) -> None:
         """Anyone on the network can send to port 4352: that is no reason to fail."""

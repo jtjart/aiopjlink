@@ -121,7 +121,7 @@ The address of a single projector works as well. Host names do not: they are not
 
 **Local port.** Both ends use UDP port 4352 (Fig. 1 of the spec leaves open whether a projector answers the port the request came from, or port 4352), so the search sends from, and listens on, port 4352. That means one search at a time per local address: a second one, or another program using the port, raises `PJLinkNoConnectionError`. Pass `local_port=0` to let the operating system choose a port; that only works with projectors that answer the port the request came from. `local_address` picks the local interface.
 
-Anything else that arrives on the port is ignored. Problems on this machine (the port is in use, there is no network) raise `PJLinkNoConnectionError`, and a wrong argument raises `ValueError`.
+Anything else that arrives on the port is ignored. Nothing authenticates the sender, so after 1024 different answers the rest are dropped, and a flood of made-up answers cannot fill the memory. Problems on this machine (the port is in use, there is no network) raise `PJLinkNoConnectionError`, and a wrong argument raises `ValueError`.
 
 ## Status notifications
 
