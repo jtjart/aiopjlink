@@ -160,6 +160,8 @@ executionEnvironments = [
 
 [tool.pytest.ini_options]
 asyncio_mode = "auto"
+# Explicit, because pytest-asyncio warns about the default changing. No test uses an async fixture at present.
+asyncio_default_fixture_loop_scope = "function"
 # A test that waits forever (e.g. for a datagram that never comes) fails with its name and a traceback
 # instead of holding up CI until the job times out. The slowest test takes a few seconds.
 timeout = 60
