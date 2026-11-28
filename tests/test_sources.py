@@ -39,6 +39,25 @@ class SourcesGroup(unittest.IsolatedAsyncioTestCase):
                     await client.sources.get()
             self.assertEqual(str(err.exception), "unexpected input source mode")
 
+    async def test_inpt_index_is_checked(self) -> None:
+        """The index of the answer must be one the protocol has, like the indexes of `available()` are."""
+        async with mock_client_server_noauth() as (server, client):
+            for response in (b"%1INPT=30\r", b"%1INPT=3-\r", b"%1INPT=3 \r"):
+                with self.assertRaises(aiopjlink2.PJLinkUnexpectedValueError) as err:
+                    async with server.when(b"%1INPT ?\r", respond_with=response):
+                        await client.sources.get()
+                self.assertEqual(str(err.exception), "unexpected input source index")
+
+            # Class 2 goes up to Z, and a lower case letter is read as the upper case one.
+            async with server.when(b"%2INPT ?\r", respond_with=b"%2INPT=6Z\r"):
+                self.assertEqual(
+                    await client.sources.get(pjclass=aiopjlink2.PJClass.TWO), (aiopjlink2.Sources.Mode.INTERNAL, "Z")
+                )
+            async with server.when(b"%2INPT ?\r", respond_with=b"%2INPT=3a\r"):
+                self.assertEqual(
+                    await client.sources.get(pjclass=aiopjlink2.PJClass.TWO), (aiopjlink2.Sources.Mode.DIGITAL, "A")
+                )
+
     async def test_inst_class1(self) -> None:
         """Test that available sources can be enumerated."""
         async with mock_client_server_noauth() as (server, client):

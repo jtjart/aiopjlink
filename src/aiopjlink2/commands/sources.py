@@ -35,6 +35,31 @@ def _parse_resolution(resolution_text: str) -> tuple[int, int]:
     return int(resolution_match[1]), int(resolution_match[2])
 
 
+_INDEX_CHARACTERS = '123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ'
+"""The input indexes of the protocol, in the order integers map onto them: 1 is "1", 10 is "A"."""
+
+
+def _to_index_character(index: int | str) -> str:
+    """Return the single character the protocol uses for an input index (1-9, A-Z).
+
+    Integer indexes map onto the sequence 1-9, A-Z (10 is "A"); strings must be a single
+    character from that sequence. Lower case is accepted.
+
+    Returns:
+        The protocol character for the input index.
+
+    Raises:
+        ValueError: The index is outside 1-9A-Z or is not a single character.
+    """
+    if isinstance(index, int):
+        if 1 <= index <= len(_INDEX_CHARACTERS):
+            return _INDEX_CHARACTERS[index - 1]
+        raise ValueError(f'index must be between 1 and {len(_INDEX_CHARACTERS)}')
+    if len(index) == 1 and index.isascii() and index.upper() in _INDEX_CHARACTERS:
+        return index.upper()
+    raise ValueError('index must be a single character (1-9 for Class 1, and 1-9A-Z for Class 2)')
+
+
 class Sources:
     """Control and query projector input sources."""
 
@@ -66,7 +91,7 @@ class Sources:
             ValueError: `index` is not a valid input index. Nothing is sent.
         """
         await self._sender.transmit_expecting_ok(
-            command="INPT", parameter=f"{mode.value}{self._to_index_character(index)}", pjclass=pjclass
+            command="INPT", parameter=f"{mode.value}{_to_index_character(index)}", pjclass=pjclass
         )
 
     async def get(self, pjclass: PJClass = PJClass.ONE) -> tuple[Mode, str]:
@@ -79,31 +104,6 @@ class Sources:
             PJLinkUnexpectedValueError: The response contains an invalid source mode.
         """
         return parse_input_source(await self._sender.query_status("INPT", pjclass))
-
-    _INDEX_CHARACTERS = '123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ'
-    """The input indexes of the protocol, in the order integers map onto them: 1 is "1", 10 is "A"."""
-
-    @staticmethod
-    def _to_index_character(index: int | str) -> str:
-        """Return the single character the protocol uses for an input index (1-9, A-Z).
-
-        Integer indexes map onto the sequence 1-9, A-Z (10 is "A"); strings must be a single
-        character from that sequence. Lower case is accepted.
-
-        Returns:
-            The protocol character for the input index.
-
-        Raises:
-            ValueError: The index is outside 1-9A-Z or is not a single character.
-        """
-        valid_characters = Sources._INDEX_CHARACTERS
-        if isinstance(index, int):
-            if 1 <= index <= len(valid_characters):
-                return valid_characters[index - 1]
-            raise ValueError(f'index must be between 1 and {len(valid_characters)}')
-        if len(index) == 1 and index.isascii() and index.upper() in valid_characters:
-            return index.upper()
-        raise ValueError('index must be a single character (1-9 for Class 1, and 1-9A-Z for Class 2)')
 
     async def available(self, pjclass: PJClass = PJClass.ONE) -> list[tuple[Mode, str]]:
         """List all the available input sources (§4.9).
@@ -120,8 +120,7 @@ class Sources:
             raise PJLinkUnexpectedValueError(_UNPARSABLE_SOURCES)
         try:
             return [
-                (Sources.Mode(source_token[0]), Sources._to_index_character(source_token[1]))
-                for source_token in source_tokens
+                (Sources.Mode(source_token[0]), _to_index_character(source_token[1])) for source_token in source_tokens
             ]
         except ValueError as err:
             raise PJLinkUnexpectedValueError(_UNPARSABLE_SOURCES) from err
@@ -139,7 +138,7 @@ class Sources:
         Raises:
             ValueError: `index` is not a valid input index. Nothing is sent.
         """
-        return await self._sender.transmit("INNM", f"?{mode.value}{self._to_index_character(index)}", PJClass.TWO)
+        return await self._sender.transmit("INNM", f"?{mode.value}{_to_index_character(index)}", PJClass.TWO)
 
     async def available_with_names(self) -> list[tuple[Mode, str, str | None]]:
         """List all the available input sources with their names (§4.17).
@@ -195,14 +194,19 @@ def parse_input_source(input_parameter: str) -> tuple[Sources.Mode, str]:
     """Parse `<mode><index>` of an `INPT` query response (§4.4) or status notification (§3.3.2).
 
     Returns:
-        The parsed source mode and input index.
+        The parsed source mode and input index (a digit or an upper case letter, as for `Sources.available`).
 
     Raises:
-        PJLinkUnexpectedValueError: The input parameter is malformed or uses an unknown mode.
+        PJLinkUnexpectedValueError: The input parameter is malformed or uses an unknown mode or index.
     """
     if len(input_parameter) != _SOURCE_TOKEN_LENGTH:
         raise PJLinkUnexpectedValueError(f"expected {_SOURCE_TOKEN_LENGTH} INPT response characters")
     try:
-        return Sources.Mode(input_parameter[0]), input_parameter[1]
+        mode = Sources.Mode(input_parameter[0])
     except ValueError as err:
         raise PJLinkUnexpectedValueError("unexpected input source mode") from err
+    try:
+        index = _to_index_character(input_parameter[1])
+    except ValueError as err:
+        raise PJLinkUnexpectedValueError("unexpected input source index") from err
+    return mode, index

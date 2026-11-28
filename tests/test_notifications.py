@@ -155,6 +155,8 @@ class ParseEventTests(unittest.TestCase):
         self.assertEqual(parse_event("%2INPT=31\r"), InputChanged(aiopjlink2.Sources.Mode.DIGITAL, "1"))
         # Class 2 indexes go up to Z (§3.3.2: "11 to 6Z").
         self.assertEqual(parse_event("%2INPT=6Z\r"), InputChanged(aiopjlink2.Sources.Mode.INTERNAL, "Z"))
+        # As for the answer to a query, a lower case letter is read as the upper case one.
+        self.assertEqual(parse_event("%2INPT=3a\r"), InputChanged(aiopjlink2.Sources.Mode.DIGITAL, "A"))
 
     def test_invalid_protocol(self) -> None:
         """Not what a projector would send: `PJLinkProtocolError`."""
@@ -173,6 +175,8 @@ class ParseEventTests(unittest.TestCase):
             "%2INPT=3\r": "expected 2 INPT response characters",
             "%2INPT=311\r": "expected 2 INPT response characters",
             "%2INPT=91\r": "unexpected input source mode",
+            "%2INPT=30\r": "unexpected input source index",
+            "%2INPT=3-\r": "unexpected input source index",
         }
         for data, message in cases.items():
             with self.subTest(data=data):
