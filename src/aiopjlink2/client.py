@@ -78,6 +78,7 @@ from ._auth import (
 )
 from ._debug import LOGGER, redact_debug_payload
 from ._protocol import PJCommand, parse_response
+from ._udp import MAX_PORT_NUMBER
 from .commands import Errors, Filter, Freeze, Information, Lamp, Mute, Power, Sources, Volume
 from .commands._sender import CommandSender
 from .enums import PJAuth, PJClass
@@ -201,10 +202,10 @@ class PJLink:
 
         Args:
             address: Projector IP address or host name.
-            port: Projector TCP port.
+            port: Projector TCP port, 1 to 65535.
             password: Password, if the projector requires authentication.
-            timeout_seconds: Command deadline, including connection setup. A wrong password is reported as
-                `PJLinkAuthenticationError`, not a timeout.
+            timeout_seconds: Command deadline in seconds, including connection setup. Must be positive. A wrong
+                password is reported as `PJLinkAuthenticationError`, not a timeout.
             encoding: Encoding for command and response text. Undecodable response bytes are
                 replaced with U+FFFD.
             persistent: Reuse the connection between commands. When False, `close()` is a no-op and each command
@@ -215,8 +216,13 @@ class PJLink:
                 `PJAuth.SHA256` never falls back, and `PJAuth.MD5` skips SHA256 negotiation.
 
         Raises:
-            ValueError: `idle_timeout_seconds` is not positive.
+            ValueError: `port` is not a TCP port number, or `timeout_seconds` or `idle_timeout_seconds` is not
+                positive.
         """
+        if not 0 < port <= MAX_PORT_NUMBER:
+            raise ValueError("port must be between 1 and 65535")
+        if timeout_seconds <= 0:
+            raise ValueError("timeout_seconds must be positive")
         if idle_timeout_seconds <= 0:
             raise ValueError(
                 "idle_timeout_seconds must be positive (use persistent=False for one connection per command)"
