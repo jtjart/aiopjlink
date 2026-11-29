@@ -53,7 +53,7 @@ class AuthTests(unittest.IsolatedAsyncioTestCase):
             with self.assertRaises(aiopjlink2.PJLinkProtocolError) as err:
                 link = server.client(password="abc123")
                 await link.power.get()
-            self.assertIn("unrecognised auth method", str(err.exception))
+            self.assertIn("unrecognized auth method", str(err.exception))
 
     async def test_auth_no_welcome(self) -> None:
         """A projector that accepts the connection but sends no welcome message is a `PJLinkNoConnectionError`."""
@@ -68,7 +68,7 @@ class AuthTests(unittest.IsolatedAsyncioTestCase):
             self.assertIn("welcome message", str(err.exception))
 
     async def test_auth_no_server(self) -> None:
-        """Tests that the client honours the timeout if no server responds to the connection."""
+        """Tests that the client honors the timeout if no server responds to the connection."""
 
         # CONDITION 1: Nothing listens on the port: refused, or a timeout where the OS drops the packet.
         with self.assertRaises(aiopjlink2.PJLinkNoConnectionError) as err:

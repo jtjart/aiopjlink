@@ -40,7 +40,7 @@ class ReflectiveMockTests(unittest.IsolatedAsyncioTestCase):
         async with mock_tcp_pjlink() as server:
             server.open_and_send(b"PJLINK 1 21d0e96e\r")
 
-            # Expect an unexpected message (valid test behaviour).
+            # Expect an unexpected message (valid test behavior).
             with self.assertRaises(UnexpectedClientMessageError):
                 # Compute what the projector expects to see if the password was actually "ABC123"
                 # with the above salt token (21d0e96e).
@@ -50,7 +50,7 @@ class ReflectiveMockTests(unittest.IsolatedAsyncioTestCase):
                 # Tell the test framework to raise an UnexpectedClientMessageError
                 # if we get a different password sent from the client.  In this case, that is
                 # what we want (not an auth error) because we are testing our ability to mock
-                # a projector and NOT the behaviour of the projector.
+                # a projector and NOT the behavior of the projector.
                 async with server.when(expected_cmd, respond_with=b"%1POWR=0\r"):
                     # Give a junk password to trigger the UnexpectedClientMessageError.
                     link = server.client(password="INCORRECT", authentication=aiopjlink2.PJAuth.MD5)

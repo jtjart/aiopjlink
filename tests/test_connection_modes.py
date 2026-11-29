@@ -154,8 +154,8 @@ class PersistentTests(unittest.IsolatedAsyncioTestCase):
             self.assertEqual(await link.power.get(), aiopjlink2.Power.State.ON)
         self.assertEqual(projector.connections, 2)
 
-    async def test_cancelled_command_drops_the_connection(self) -> None:
-        """Same for a command whose caller gave up (e.g. a cancelled service call)."""
+    async def test_canceled_command_drops_the_connection(self) -> None:
+        """Same for a command whose caller gave up (e.g. a canceled service call)."""
         response_gate = asyncio.Event()
         projector = FakeProjector(replies=[b"%1POWR=0\r"], response_gate=response_gate)
         async with raw_tcp_server(projector) as server, client_for_server(server, timeout_seconds=10) as link:

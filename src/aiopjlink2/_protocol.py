@@ -121,7 +121,7 @@ def parse_response(
 
 
 def parse_mac_address(candidate: str) -> str | None:
-    """Validate a MAC address and normalise it to lower case.
+    """Validate a MAC address and normalize it to lower case.
 
     Returns:
         The lower-case MAC address, or None if `candidate` is not a valid address.
