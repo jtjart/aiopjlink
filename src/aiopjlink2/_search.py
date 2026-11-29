@@ -28,6 +28,12 @@ DEFAULT_SEARCH_DURATION_SECONDS = 30.0
 DEFAULT_BROADCAST_ADDRESS = "255.255.255.255"
 """The IPv4 limited broadcast address: it goes out of the interface the operating system picks."""
 
+# The port is open to the whole network and nothing authenticates the sender, so a flood of answers with made-up
+# addresses or MAC addresses must not use up memory. Every answer that is passed on is also remembered, to report it
+# only once, so this one limit bounds both what is remembered and what is waiting to be taken. Answers beyond it are
+# dropped: a real network has far fewer projectors.
+_MAX_SEARCH_RESULTS = 1024
+
 
 @dataclasses.dataclass(frozen=True, slots=True)
 class SearchResult:
@@ -59,6 +65,9 @@ class _SearchProtocol(asyncio.DatagramProtocol):
         result = SearchResult(sender_address, mac_address)
         if result in self._already_reported:
             LOGGER.debug("ignoring repeated search response from %s", sender_address)
+            return
+        if len(self._already_reported) >= _MAX_SEARCH_RESULTS:
+            LOGGER.debug("dropping search response from %s: too many projectors have answered", sender_address)
             return
         self._already_reported.add(result)
         LOGGER.debug("search response from %s", sender_address)
@@ -155,7 +164,8 @@ async def search(
     """Search for projectors and yield each one as soon as it answers (§3.2).
 
     Sends the search start instruction, then listens for `duration_seconds`. Repeated responses are yielded once;
-    other datagrams are ignored.
+    other datagrams are ignored. Nothing authenticates the sender, so after 1024 different responses the rest
+    are dropped (and logged at DEBUG): a flood of made-up responses cannot fill the memory.
 
     To wait for all of them, iterate to the end: `[found async for found in search()]`
     To stop early, leave the loop and close the generator, so the socket is released at once::
