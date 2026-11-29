@@ -1,7 +1,7 @@
 """A mock PJLink projector for the tests.
 
 Provides a full socket stack so the client can be tested against a projector,
-including erroneous behaviour. See `PJLinkServerProtocol.when`.
+including erroneous behavior. See `PJLinkServerProtocol.when`.
 """
 
 import asyncio
@@ -71,7 +71,7 @@ class PJLinkServerProtocol(asyncio.Protocol):
     """
     Provides a method for mocking a projector, including a full socket
     stack to provide a proper simulation of a projector for the client - including
-    erroneous behaviours.
+    erroneous behaviors.
 
     This class has some nuance - check it here.
     https://docs.python.org/3/library/asyncio-protocol.html
@@ -268,7 +268,7 @@ async def raw_tcp_server(
     host: str = LOCALHOST,
     port: int = 0,
 ) -> AsyncGenerator[RawServer, None]:
-    """A bare-bones server for misbehaviour the mock projector can't simulate
+    """A bare-bones server for misbehavior the mock projector can't simulate
     (e.g. hanging up in the middle of a command). `handler(reader, writer)` is
     called for every connection. Like `mock_tcp_pjlink` it listens on a free port.
     """

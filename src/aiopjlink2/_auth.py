@@ -38,7 +38,7 @@ def authentication_required(welcome_line: str) -> bool:
 
     # `PJLINK 1 <token>` is the only other greeting the spec defines.
     if security_flag != "1" or separator != " ":
-        raise PJLinkProtocolError("unexpected opening security message from projector - unrecognised auth method")
+        raise PJLinkProtocolError("unexpected opening security message from projector - unrecognized auth method")
 
     return True
 

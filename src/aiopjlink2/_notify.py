@@ -96,7 +96,7 @@ def parse_event(datagram_text: str) -> NotificationEvent:
         The notification event represented by the datagram.
 
     Raises:
-        PJLinkProtocolError: The datagram is not a recognised PJLink status notification.
+        PJLinkProtocolError: The datagram is not a recognized PJLink status notification.
         PJLinkUnexpectedValueError: The notification contains a value that is not defined.
     """
     command, parameter = split_notification(datagram_text)
@@ -151,7 +151,7 @@ async def listen_notifications(
 ) -> AsyncGenerator[Notification, None]:
     """Listen for status notifications and yield each one as it arrives (§3.3).
 
-    Listens until the generator is closed or the task that iterates it is cancelled; close it when you are
+    Listens until the generator is closed or the task that iterates it is canceled; close it when you are
     done, so the socket is released at once::
 
         async with contextlib.aclosing(listen_notifications()) as notifications:

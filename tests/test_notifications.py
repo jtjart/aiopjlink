@@ -324,7 +324,7 @@ class ReleaseTests(unittest.IsolatedAsyncioTestCase):
         with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as sock:
             sock.bind((LOCALHOST, port))
 
-    async def test_cancelling_releases_the_port_at_once(self) -> None:
+    async def test_canceling_releases_the_port_at_once(self) -> None:
         port = unused_udp_port()
 
         async def listen_forever() -> None:

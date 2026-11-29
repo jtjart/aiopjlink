@@ -277,7 +277,7 @@ class IterTests(unittest.IsolatedAsyncioTestCase):
             with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as sock:
                 sock.bind((LOCALHOST, port))
 
-    async def test_cancelling_releases_the_port_at_once(self) -> None:
+    async def test_canceling_releases_the_port_at_once(self) -> None:
         port = unused_udp_port()
         async with udp_projector() as server:
             task = asyncio.create_task(search_all(**search_arguments(server, duration_seconds=5, local_port=port)))

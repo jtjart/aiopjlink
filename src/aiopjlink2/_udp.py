@@ -100,7 +100,7 @@ async def open_endpoint(
     try:
         transport, _ = await asyncio.get_running_loop().create_datagram_endpoint(lambda: protocol, sock=udp_socket)
     except BaseException:
-        # The transport does not own the socket yet, so closing it is up to us (also when we are cancelled).
+        # The transport does not own the socket yet, so closing it is up to us (also when we are canceled).
         udp_socket.close()
         raise
 

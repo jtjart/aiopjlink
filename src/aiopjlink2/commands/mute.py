@@ -8,7 +8,7 @@ from ._sender import CommandSender
 class Mute:
     """Control audio and visual track mute status (§4.5, §4.6).
 
-    If the mute function is individually executed or cancelled for the models
+    If the mute function is individually executed or canceled for the models
     that do not have audio or video mute functions, "ERR 2" (out of parameter range) is returned.
     """
 

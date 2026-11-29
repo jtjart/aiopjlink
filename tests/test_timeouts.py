@@ -12,7 +12,7 @@ TIMEOUT_SECONDS = 0.5
 
 
 async def hang(*_args: object, **_kwargs: object) -> None:
-    """Stand-in for a coroutine that never completes (until it is cancelled)."""
+    """Stand-in for a coroutine that never completes (until it is canceled)."""
     await asyncio.sleep(3600)
 
 

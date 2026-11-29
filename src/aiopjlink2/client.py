@@ -236,7 +236,7 @@ class PJLink:
 
         # The connection to the projector: kept between commands, and the one a command uses while it runs.
         # It is only replaced with the command lock held. The idle timer, which does not take the lock, is
-        # cancelled when a command starts and only set when one ends.
+        # canceled when a command starts and only set when one ends.
         self._session: _Session | None = None
         self._idle_close_timer: asyncio.TimerHandle | None = None
 

@@ -2,7 +2,7 @@
 
 `SecureProjector` is a small fake projector with password security. It can do SHA256, MD5 or both, and when it
 cannot do SHA256 it reacts to the question `PJLINK 2` in one of the ways the JBMIA "PJLink Class2 Application
-Guideline" (§6, behaviours 1 to 7) describes. It checks every digest it receives itself, so a client that
+Guideline" (§6, behaviors 1 to 7) describes. It checks every digest it receives itself, so a client that
 computes it wrongly fails.
 """
 
@@ -23,8 +23,8 @@ PASSWORD = "abc123"
 TOKEN = "21d0e96e"
 NONCE = "3db25e10f69c47a85adb24cf361897e0"
 
-# What a projector without SHA256 may do when asked `PJLINK 2` (guideline §6): behaviour 1 to 7.
-LEGACY_BEHAVIOURS = (
+# What a projector without SHA256 may do when asked `PJLINK 2` (guideline §6): behavior 1 to 7.
+LEGACY_BEHAVIORS = (
     "ERR1",  # 1: undefined command
     "ERR2",  # 2: out of parameter range
     "ERRA",  # 3: password mismatch (but no password was sent!)
@@ -39,7 +39,7 @@ class SecureProjector:
     """A projector with password security that records what it was asked.
 
     `sha256` / `md5`: which procedures it accepts. `on_inquiry`: what it does with `PJLINK 2` when it has no
-    SHA256 (one of `LEGACY_BEHAVIOURS`). `secured=False` makes it greet with `PJLINK 0` and accept anything.
+    SHA256 (one of `LEGACY_BEHAVIORS`). `secured=False` makes it greet with `PJLINK 0` and accept anything.
     `drop`: numbers of connections it closes at once, without a greeting. `ignore_inquiries`: how many of the first
     questions it leaves unanswered (a bad moment). `sha256_reject_delay_seconds`: seconds it waits before rejecting a
     wrong SHA256 digest, `md5_reject_delay_seconds` the same for a wrong MD5 digest (the spec has projectors wait two
@@ -307,10 +307,10 @@ class Sha256Tests(unittest.IsolatedAsyncioTestCase):
 class LegacyFallbackTests(unittest.IsolatedAsyncioTestCase):
     """§5.1: a projector without SHA256 is reached with MD5 on a new connection, whatever it did with `PJLINK 2`."""
 
-    async def test_every_behaviour_ends_in_md5_and_is_remembered(self) -> None:
-        for behaviour in LEGACY_BEHAVIOURS:
-            with self.subTest(behaviour=behaviour):
-                projector = SecureProjector(sha256=False, on_inquiry=behaviour)
+    async def test_every_behavior_ends_in_md5_and_is_remembered(self) -> None:
+        for behavior in LEGACY_BEHAVIORS:
+            with self.subTest(behavior=behavior):
+                projector = SecureProjector(sha256=False, on_inquiry=behavior)
                 async with raw_tcp_server(projector) as server:
                     link = server.client(password=PASSWORD, timeout_seconds=2)
 
@@ -332,7 +332,7 @@ class LegacyFallbackTests(unittest.IsolatedAsyncioTestCase):
                 self.assertEqual(projector.authenticated_with, ["md5", "md5"])
 
     async def test_erra_to_the_question_is_not_a_password_error(self) -> None:
-        """Behaviour 3 looks exactly like a wrong password, but nothing was sent that could be wrong."""
+        """Behavior 3 looks exactly like a wrong password, but nothing was sent that could be wrong."""
         projector = SecureProjector(sha256=False, on_inquiry="ERRA")
         async with raw_tcp_server(projector) as server:
             link = server.client(password=PASSWORD, timeout_seconds=2)
@@ -347,9 +347,9 @@ class LegacyFallbackTests(unittest.IsolatedAsyncioTestCase):
                 await link.power.get()
 
     async def test_sha256_only_mode_never_downgrades(self) -> None:
-        for behaviour in LEGACY_BEHAVIOURS:
-            with self.subTest(behaviour=behaviour):
-                projector = SecureProjector(sha256=False, on_inquiry=behaviour)
+        for behavior in LEGACY_BEHAVIORS:
+            with self.subTest(behavior=behavior):
+                projector = SecureProjector(sha256=False, on_inquiry=behavior)
                 async with raw_tcp_server(projector) as server:
                     link = server.client(password=PASSWORD, timeout_seconds=2, authentication=PJAuth.SHA256)
                     with self.assertRaises(aiopjlink2.PJLinkNotSupportedError) as err:
@@ -457,7 +457,7 @@ class LegacyFallbackTests(unittest.IsolatedAsyncioTestCase):
     async def test_silence_is_remembered_so_a_projector_is_not_asked_again_and_again(self) -> None:
         """Silence, then the new connection is dropped: MD5 is assumed, and the next command does not ask again.
 
-        A projector that cannot cope with the question (guideline behaviour 6: it hangs up only after 30 s, and
+        A projector that cannot cope with the question (guideline behavior 6: it hangs up only after 30 s, and
         takes no other connection meanwhile) would otherwise be put out of action by every new connection.
         """
         projector = SecureProjector(sha256=False, on_inquiry="silent", drop={2})
