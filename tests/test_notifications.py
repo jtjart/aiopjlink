@@ -446,10 +446,11 @@ class ListenErrorTests(unittest.IsolatedAsyncioTestCase):
         with mock.patch.object(socket, "getaddrinfo", return_value=loopback):
             for argument in ("local_address", "broadcast_address"):
                 with self.subTest(argument), pytest.raises(ValueError, match="is not a usable IP address") as err:
-                    if argument == "local_address":
-                        await start_listening(local_address="", local_port=unused_udp_port())
-                    else:
-                        await search_all(broadcast_address="", duration_seconds=0.1, local_port=0)
+                    await (
+                        start_listening(local_address="", local_port=unused_udp_port())
+                        if argument == "local_address"
+                        else search_all(broadcast_address="", duration_seconds=0.1, local_port=0)
+                    )
                 assert "is not a usable IP address" in str(err.value)
 
     async def test_invalid_arguments(self) -> None:

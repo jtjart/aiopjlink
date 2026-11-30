@@ -57,8 +57,8 @@ class ProtocolTests(unittest.IsolatedAsyncioTestCase):
             result = PJCommand("ABCDE", "?", PJClass.ONE)
         assert str(err.value) == "command is not 4 bytes"
 
+        large_param = "X" * 129
         with pytest.raises(aiopjlink2.PJLinkProtocolError) as err:
-            large_param = "X" * 129
             result = PJCommand("ABCD", large_param, PJClass.ONE)
         assert str(err.value) == "command param is larger than 128 bytes"
 

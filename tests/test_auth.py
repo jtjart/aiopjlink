@@ -42,9 +42,9 @@ class AuthTests(unittest.IsolatedAsyncioTestCase):
 
         async with mock_tcp_pjlink() as server:
             server.open_and_send(b"PJLINK XXX\r")
+            link = server.client()
 
             with pytest.raises(aiopjlink2.PJLinkProtocolError):
-                link = server.client()
                 await link.power.get()
 
     @staticmethod
@@ -53,10 +53,10 @@ class AuthTests(unittest.IsolatedAsyncioTestCase):
 
         async with mock_tcp_pjlink() as server:
             server.open_and_send(b"PJLINK 1X21d0e96e\r")
+            link = server.client(password="abc123")
 
             # Rejected before any command (or password hash) is sent.
             with pytest.raises(aiopjlink2.PJLinkProtocolError) as err:
-                link = server.client(password="abc123")
                 await link.power.get()
             assert "unrecognized auth method" in str(err.value)
 
@@ -65,10 +65,10 @@ class AuthTests(unittest.IsolatedAsyncioTestCase):
         """A projector that accepts the connection but sends no welcome message is a `PJLinkNoConnectionError`."""
 
         async with mock_tcp_pjlink() as server:
+            link = server.client(timeout_seconds=0.5)
             # No `open_and_send`: the projector accepts the connection but sends no welcome message.
             # That is the same error as for a missing response to a command.
             with pytest.raises(aiopjlink2.PJLinkNoConnectionError) as err:
-                link = server.client(timeout_seconds=0.5)
                 await link.power.get()
 
             assert "welcome message" in str(err.value)
@@ -78,8 +78,8 @@ class AuthTests(unittest.IsolatedAsyncioTestCase):
         """Tests that the client honors the timeout if no server responds to the connection."""
 
         # CONDITION 1: Nothing listens on the port: refused, or a timeout where the OS drops the packet.
+        link = client_for(unused_port(), timeout_seconds=0.5)
         with pytest.raises(aiopjlink2.PJLinkNoConnectionError) as err:
-            link = client_for(unused_port(), timeout_seconds=0.5)
             await link.power.get()
         # Accept either error message for compatibility
         assert str(err.value).startswith("timeout - projector did not accept the connection in time") or str(
@@ -87,8 +87,8 @@ class AuthTests(unittest.IsolatedAsyncioTestCase):
         ).startswith("connection failed"), f"Unexpected error message: {err.value!s}"
 
         # CONDITION 2: The host cannot be reached by the OS.
+        link = aiopjlink2.PJLink(address="0.0.0.0", port=unused_port(), password=None, timeout_seconds=0.5)
         with pytest.raises(aiopjlink2.PJLinkNoConnectionError) as err:
-            link = aiopjlink2.PJLink(address="0.0.0.0", port=unused_port(), password=None, timeout_seconds=0.5)
             await link.power.get()
         assert "connection failed" in str(err.value)
 
@@ -119,8 +119,8 @@ class AuthTests(unittest.IsolatedAsyncioTestCase):
             salted_password = hashlib.md5(b"21d0e96eINVALIDPW").hexdigest().encode()
             cmd = bytes(salted_password) + b"%1POWR ?\r"
             async with server.when(cmd, respond_with=b"PJLINK ERRA\r"):
+                link = server.client(password="INVALIDPW", authentication=aiopjlink2.PJAuth.MD5)
                 with pytest.raises(aiopjlink2.PJLinkAuthenticationError):
-                    link = server.client(password="INVALIDPW", authentication=aiopjlink2.PJAuth.MD5)
                     await link.power.get()
 
     @staticmethod
@@ -129,9 +129,9 @@ class AuthTests(unittest.IsolatedAsyncioTestCase):
 
         async with mock_tcp_pjlink() as server:
             server.open_and_send(b"PJLINK 1 21d0e96e\r")
+            link = server.client()
 
             with pytest.raises(aiopjlink2.PJLinkAuthenticationError) as err:
-                link = server.client()
                 await link.power.get()
             assert str(err.value) == "password required"
 
