@@ -16,32 +16,32 @@ class MuteGroup(unittest.IsolatedAsyncioTestCase):
             # Video only muted.
             async with server.when(b"%1AVMT ?\r", respond_with=b"%1AVMT=11\r"):
                 video, audio = await client.mute.status()
-                self.assertEqual(video, True)
-                self.assertEqual(audio, False)
+                assert video
+                assert not audio
 
             # Audio only muted.
             async with server.when(b"%1AVMT ?\r", respond_with=b"%1AVMT=21\r"):
                 video, audio = await client.mute.status()
-                self.assertEqual(video, False)
-                self.assertEqual(audio, True)
+                assert not video
+                assert audio
 
             # Nothing muted.
             async with server.when(b"%1AVMT ?\r", respond_with=b"%1AVMT=30\r"):
                 video, audio = await client.mute.status()
-                self.assertEqual(video, False)
-                self.assertEqual(audio, False)
+                assert not video
+                assert not audio
 
             # Both audio and video muted.
             async with server.when(b"%1AVMT ?\r", respond_with=b"%1AVMT=31\r"):
                 video, audio = await client.mute.status()
-                self.assertEqual(video, True)
-                self.assertEqual(audio, True)
+                assert video
+                assert audio
 
             # Bad information from projector.
             with self.assertRaises(aiopjlink2.PJLinkUnexpectedValueError) as err:
                 async with server.when(b"%1AVMT ?\r", respond_with=b"%1AVMT=41\r"):
                     video, audio = await client.mute.status()
-            self.assertEqual(str(err.exception), "unexpected mute response")
+            assert str(err.exception) == "unexpected mute response"
 
     @staticmethod
     async def test_control_api() -> None:

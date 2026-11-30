@@ -73,12 +73,12 @@ class ReflectiveMockTests(unittest.IsolatedAsyncioTestCase):
             # Check that the test framework receives the expected message.
             async with server.when(b"%1POWR ?\r", respond_with=b"%1POWR=0\r"):
                 value = await client._transmit(PJCommand("POWR", "?", aiopjlink2.PJClass.ONE))
-                self.assertEqual(value, "0")
+                assert value == "0"
 
             # Check that the test framework receives the expected message - 2nd time.
             async with server.when(b"%1POWR ?\r", respond_with=b"%1POWR=0\r"):
                 value = await client._transmit(PJCommand("POWR", "?", aiopjlink2.PJClass.ONE))
-                self.assertEqual(value, "0")
+                assert value == "0"
 
             # Check that the test framework handles the mistake in the test code.
             with self.assertRaises(UnexpectedClientMessageError):
@@ -94,9 +94,9 @@ class ReflectiveMockTests(unittest.IsolatedAsyncioTestCase):
                 server.when(b"%1CLSS ?\r", respond_with=b"%1CLSS=2\r"),
             ):
                 value = await client._transmit(PJCommand("POWR", "?", aiopjlink2.PJClass.ONE))
-                self.assertEqual(value, "0")
+                assert value == "0"
                 value = await client._transmit(PJCommand("CLSS", "?", aiopjlink2.PJClass.ONE))
-                self.assertEqual(value, "2")
+                assert value == "2"
 
             # Expect a POWR followed by a CLSS - but don't get it, so we should
             # expect a warning about the test case: UnexpectedClientMessageError

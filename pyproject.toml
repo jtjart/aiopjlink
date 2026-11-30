@@ -99,7 +99,6 @@ ignore = [
     "raise-vanilla-args",
     "docstring-extraneous-exception",   # Public methods document exceptions raised by callees, which is part of their contract.
     "undocumented-param",               # Args documents only non-obvious parameters by convention.
-    "pytest-unittest-assertion",        # (PT009)
     "pytest-unittest-raises-assertion", # (PT027)
 ]
 
@@ -110,6 +109,7 @@ per-file-ignores = { "tests/**" = [
     "D",
     "DOC",
     "import-private-name",
+    "magic-value-comparison",
 ] }
 
 [tool.ruff.lint.pydocstyle]

@@ -12,9 +12,10 @@ from mock_projector import client_for, mock_tcp_pjlink, raw_tcp_server, unused_p
 class DebugLoggingTests(unittest.TestCase):
     """The redaction helper hides the one-time auth token in debug logs."""
 
-    def test_debug_redaction(self) -> None:
-        self.assertEqual(redact_debug_payload("PJLINK 1 123456"), "PJLINK 1 <redacted>")
-        self.assertEqual(redact_debug_payload("PJLINK 0\r"), "PJLINK 0\r")
+    @staticmethod
+    def test_debug_redaction() -> None:
+        assert redact_debug_payload("PJLINK 1 123456") == "PJLINK 1 <redacted>"
+        assert redact_debug_payload("PJLINK 0\r") == "PJLINK 0\r"
 
 
 class AuthTests(unittest.IsolatedAsyncioTestCase):
@@ -31,7 +32,7 @@ class AuthTests(unittest.IsolatedAsyncioTestCase):
                 client = server.client()
                 self.addAsyncCleanup(client.close)
                 value = await client.power.get()
-                self.assertEqual(value, aiopjlink2.Power.State.OFF)
+                assert value == aiopjlink2.Power.State.OFF
 
     async def test_auth_malformed(self) -> None:
         """Tests the projector sending back a malformed welcome message generates a `PJLinkProtocolError`."""
@@ -53,7 +54,7 @@ class AuthTests(unittest.IsolatedAsyncioTestCase):
             with self.assertRaises(aiopjlink2.PJLinkProtocolError) as err:
                 link = server.client(password="abc123")
                 await link.power.get()
-            self.assertIn("unrecognized auth method", str(err.exception))
+            assert "unrecognized auth method" in str(err.exception)
 
     async def test_auth_no_welcome(self) -> None:
         """A projector that accepts the connection but sends no welcome message is a `PJLinkNoConnectionError`."""
@@ -65,7 +66,7 @@ class AuthTests(unittest.IsolatedAsyncioTestCase):
                 link = server.client(timeout_seconds=0.5)
                 await link.power.get()
 
-            self.assertIn("welcome message", str(err.exception))
+            assert "welcome message" in str(err.exception)
 
     async def test_auth_no_server(self) -> None:
         """Tests that the client honors the timeout if no server responds to the connection."""
@@ -75,17 +76,15 @@ class AuthTests(unittest.IsolatedAsyncioTestCase):
             link = client_for(unused_port(), timeout_seconds=0.5)
             await link.power.get()
         # Accept either error message for compatibility
-        self.assertTrue(
-            str(err.exception).startswith("timeout - projector did not accept the connection in time")
-            or str(err.exception).startswith("connection failed"),
-            f"Unexpected error message: {err.exception!s}",
-        )
+        assert str(err.exception).startswith("timeout - projector did not accept the connection in time") or str(
+            err.exception
+        ).startswith("connection failed"), f"Unexpected error message: {err.exception!s}"
 
         # CONDITION 2: The host cannot be reached by the OS.
         with self.assertRaises(aiopjlink2.PJLinkNoConnectionError) as err:
             link = aiopjlink2.PJLink(address="0.0.0.0", port=unused_port(), password=None, timeout_seconds=0.5)
             await link.power.get()
-        self.assertIn("connection failed", str(err.exception))
+        assert "connection failed" in str(err.exception)
 
     async def test_auth_valid_pw(self) -> None:
         """Tests a connection with valid authentication."""
@@ -126,7 +125,7 @@ class AuthTests(unittest.IsolatedAsyncioTestCase):
             with self.assertRaises(aiopjlink2.PJLinkAuthenticationError) as err:
                 link = server.client()
                 await link.power.get()
-            self.assertEqual(str(err.exception), "password required")
+            assert str(err.exception) == "password required"
 
     async def test_auth_wrong_password_projector_hangs_up(self) -> None:
         """A projector that closes instead of sending ERRA is reported as a password problem."""

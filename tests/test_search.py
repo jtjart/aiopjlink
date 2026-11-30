@@ -10,6 +10,7 @@ import contextlib
 import dataclasses
 import errno
 import inspect
+import math
 import socket
 import time
 import unittest
@@ -87,19 +88,21 @@ def search_arguments(server: UdpProjector, **overrides: Any) -> dict[str, Any]:
 class WireFormatTests(unittest.TestCase):
     """The datagrams are the ones in §3.2.2."""
 
-    def test_request(self) -> None:
+    @staticmethod
+    def test_request() -> None:
         """`%2SRCH` and CR: 25 32 53 52 43 48 0d, with no separator and no parameter."""
-        self.assertEqual(SEARCH_REQUEST, bytes.fromhex("25 32 53 52 43 48 0d"))
+        assert bytes.fromhex("25 32 53 52 43 48 0d") == SEARCH_REQUEST
 
-    def test_response(self) -> None:
-        self.assertEqual(parse_search_response("%2ACKN=00:11:22:33:44:55\r"), MAC)
+    @staticmethod
+    def test_response() -> None:
+        assert parse_search_response("%2ACKN=00:11:22:33:44:55\r") == MAC
 
     def test_response_is_lenient_about_case_and_line_end(self) -> None:
         """Postel's law: the MAC address comes out in lower case, and a datagram needs no CR to end it."""
         for data in ("%2ACKN=AA:BB:CC:DD:EE:FF\r", "%2ackn=aa:bb:cc:dd:ee:ff\r", "%2ACKN=aa:bb:cc:dd:ee:ff\r\n"):
             with self.subTest(data=data):
-                self.assertEqual(parse_search_response(data), "aa:bb:cc:dd:ee:ff")
-        self.assertEqual(parse_search_response("%2ACKN=aa:bb:cc:dd:ee:ff"), "aa:bb:cc:dd:ee:ff")
+                assert parse_search_response(data) == "aa:bb:cc:dd:ee:ff"
+        assert parse_search_response("%2ACKN=aa:bb:cc:dd:ee:ff") == "aa:bb:cc:dd:ee:ff"
 
     def test_not_a_response(self) -> None:
         for data in ("", "\r", "garbage", "%2SRCH\r", "%1ACKN=00:11:22:33:44:55\r", "%2ACKN\r"):
@@ -107,7 +110,7 @@ class WireFormatTests(unittest.TestCase):
                 line = data.rstrip("\r\n")
                 with self.assertRaises(aiopjlink2.PJLinkProtocolError) as err:
                     parse_search_response(data)
-                self.assertEqual(str(err.exception), f"unexpected search response: {line}")
+                assert str(err.exception) == f"unexpected search response: {line}"
 
     def test_not_a_mac_address(self) -> None:
         for mac in (
@@ -123,71 +126,81 @@ class WireFormatTests(unittest.TestCase):
             with self.subTest(mac=mac):
                 with self.assertRaises(aiopjlink2.PJLinkProtocolError) as err:
                     parse_search_response(f"%2ACKN={mac}\r")
-                self.assertEqual(str(err.exception), "unexpected MAC address in search response")
+                assert str(err.exception) == "unexpected MAC address in search response"
 
 
 class SourceAddressTests(unittest.TestCase):
     """The address a datagram came from is something `PJLink(address=...)` can connect to."""
 
-    def test_ipv4(self) -> None:
-        self.assertEqual(source_address(("192.168.1.20", 4352)), "192.168.1.20")
+    @staticmethod
+    def test_ipv4() -> None:
+        assert source_address(("192.168.1.20", 4352)) == "192.168.1.20"
 
-    def test_ipv6(self) -> None:
-        self.assertEqual(source_address(("2001:db8::1", 4352, 0, 0)), "2001:db8::1")
+    @staticmethod
+    def test_ipv6() -> None:
+        assert source_address(("2001:db8::1", 4352, 0, 0)) == "2001:db8::1"
 
-    def test_ipv6_link_local_gets_its_interface(self) -> None:
+    @staticmethod
+    def test_ipv6_link_local_gets_its_interface() -> None:
         """Without the scope id, `fe80::1` does not say which network it is on."""
-        self.assertEqual(source_address(("fe80::1", 4352, 0, 3)), "fe80::1%3")
+        assert source_address(("fe80::1", 4352, 0, 3)) == "fe80::1%3"
 
-    def test_scope_is_not_added_twice(self) -> None:
-        self.assertEqual(source_address(("fe80::1%eth0", 4352, 0, 3)), "fe80::1%eth0")
+    @staticmethod
+    def test_scope_is_not_added_twice() -> None:
+        assert source_address(("fe80::1%eth0", 4352, 0, 3)) == "fe80::1%eth0"
 
 
 class ResultTests(unittest.TestCase):
     def test_result_is_a_value(self) -> None:
         """Results compare and hash by content, so searches of several networks can be merged in a set."""
-        self.assertEqual(aiopjlink2.SearchResult("1.2.3.4", MAC), aiopjlink2.SearchResult("1.2.3.4", MAC))
-        self.assertEqual(len({aiopjlink2.SearchResult("1.2.3.4", MAC), aiopjlink2.SearchResult("1.2.3.4", MAC)}), 1)
+        assert aiopjlink2.SearchResult("1.2.3.4", MAC) == aiopjlink2.SearchResult("1.2.3.4", MAC)
+        assert len({aiopjlink2.SearchResult("1.2.3.4", MAC), aiopjlink2.SearchResult("1.2.3.4", MAC)}) == 1
         with self.assertRaises(dataclasses.FrozenInstanceError):
             aiopjlink2.SearchResult("1.2.3.4", MAC).address = "5.6.7.8"  # type: ignore[misc]
 
-    def test_public_api(self) -> None:
+    @staticmethod
+    def test_public_api() -> None:
         for name in ("search", "SearchResult"):
-            self.assertIn(name, aiopjlink2.__all__)
+            assert name in aiopjlink2.__all__
 
-    def test_defaults_follow_the_spec(self) -> None:
+    @staticmethod
+    def test_defaults_follow_the_spec() -> None:
         """UDP port 4352 on both sides (Fig. 1) and 30 seconds of listening (§3.2.1)."""
         defaults = {name: p.default for name, p in inspect.signature(aiopjlink2.search).parameters.items()}
-        self.assertEqual(defaults["port"], 4352)
-        self.assertEqual(defaults["local_port"], 4352)
-        self.assertEqual(defaults["duration_seconds"], 30.0)
-        self.assertEqual(defaults["broadcast_address"], "255.255.255.255")
+        assert defaults["port"] == 4352
+        assert defaults["local_port"] == 4352
+        assert math.isclose(defaults["duration_seconds"], 30.0)
+        assert defaults["broadcast_address"] == "255.255.255.255"
 
 
 class SearchTests(unittest.IsolatedAsyncioTestCase):
     """A search finds the projectors that answer, and only those."""
 
-    async def test_finds_a_projector(self) -> None:
+    @staticmethod
+    async def test_finds_a_projector() -> None:
         async with udp_projector(ACKN) as server:
             # No local address: listens on every interface, as the default does.
             results = await search_all(**search_arguments(server, local_address=None))
-        self.assertEqual(results, [aiopjlink2.SearchResult(LOCALHOST, MAC)])
-        self.assertEqual([data for data, _ in server.requests], [SEARCH_REQUEST])
+        assert results == [aiopjlink2.SearchResult(LOCALHOST, MAC)]
+        assert [data for data, _ in server.requests] == [SEARCH_REQUEST]
 
-    async def test_mac_address_is_lower_case(self) -> None:
+    @staticmethod
+    async def test_mac_address_is_lower_case() -> None:
         async with udp_projector(b"%2ACKN=AA:BB:CC:DD:EE:FF\r") as server:
             results = await search_all(**search_arguments(server))
-        self.assertEqual(results[0].mac_address, "aa:bb:cc:dd:ee:ff")
+        assert results[0].mac_address == "aa:bb:cc:dd:ee:ff"
 
-    async def test_several_answers_in_the_order_they_came(self) -> None:
+    @staticmethod
+    async def test_several_answers_in_the_order_they_came() -> None:
         async with udp_projector(ACKN, b"%2ACKN=AA:BB:CC:DD:EE:FF\r") as server:
             results = await search_all(**search_arguments(server))
-        self.assertEqual([r.mac_address for r in results], [MAC, "aa:bb:cc:dd:ee:ff"])
+        assert [r.mac_address for r in results] == [MAC, "aa:bb:cc:dd:ee:ff"]
 
-    async def test_repeated_answer_is_reported_once(self) -> None:
+    @staticmethod
+    async def test_repeated_answer_is_reported_once() -> None:
         async with udp_projector(ACKN, ACKN, b"%2ACKN=00:11:22:33:44:55\r") as server:
             results = await search_all(**search_arguments(server))
-        self.assertEqual(len(results), 1)
+        assert len(results) == 1
 
     async def test_a_flood_of_answers_cannot_use_up_memory(self) -> None:
         """Answers with made-up MAC addresses are dropped beyond the limit: the first ones are the ones kept."""
@@ -197,9 +210,9 @@ class SearchTests(unittest.IsolatedAsyncioTestCase):
         with self.assertLogs("aiopjlink2", level="DEBUG") as logs:
             for number in range(_MAX_SEARCH_RESULTS + dropped):
                 protocol.datagram_received(numbered_answer(number), (LOCALHOST, 4352))
-        self.assertEqual(queue.qsize(), _MAX_SEARCH_RESULTS)
-        self.assertEqual(queue.get_nowait().mac_address, "00:11:22:33:00:00")
-        self.assertEqual(sum("dropping search response" in line for line in logs.output), dropped)
+        assert queue.qsize() == _MAX_SEARCH_RESULTS
+        assert queue.get_nowait().mac_address == "00:11:22:33:00:00"
+        assert sum("dropping search response" in line for line in logs.output) == dropped
 
     async def test_a_repeat_is_still_a_repeat_when_the_limit_is_reached(self) -> None:
         """A projector that answered in time is not reported as dropped when it answers again."""
@@ -209,10 +222,10 @@ class SearchTests(unittest.IsolatedAsyncioTestCase):
             protocol.datagram_received(numbered_answer(number), (LOCALHOST, 4352))
         with self.assertLogs("aiopjlink2", level="DEBUG") as logs:
             protocol.datagram_received(numbered_answer(0), (LOCALHOST, 4352))
-        self.assertEqual(queue.qsize(), _MAX_SEARCH_RESULTS)
+        assert queue.qsize() == _MAX_SEARCH_RESULTS
         output = "\n".join(logs.output)
-        self.assertIn("ignoring repeated search response", output)
-        self.assertNotIn("dropping", output)
+        assert "ignoring repeated search response" in output
+        assert "dropping" not in output
 
     async def test_other_datagrams_are_ignored(self) -> None:
         """Anyone on the network can send to port 4352: that is no reason to fail."""
@@ -221,68 +234,76 @@ class SearchTests(unittest.IsolatedAsyncioTestCase):
             # An exception in the protocol would not fail the search: asyncio logs it and carries on.
             with self.assertNoLogs("asyncio", level="ERROR"):
                 results = await search_all(**search_arguments(server))
-        self.assertEqual(results, [aiopjlink2.SearchResult(LOCALHOST, MAC)])
+        assert results == [aiopjlink2.SearchResult(LOCALHOST, MAC)]
 
-    async def test_nobody_answers(self) -> None:
+    @staticmethod
+    async def test_nobody_answers() -> None:
         """The search ends after `duration_seconds`, with nothing found."""
         async with udp_projector() as server:
             start = time.monotonic()
             results = await search_all(**search_arguments(server, duration_seconds=0.3))
             elapsed = time.monotonic() - start
-        self.assertEqual(results, [])
-        self.assertGreaterEqual(elapsed, 0.25)
-        self.assertLess(elapsed, 1.5)
+        assert results == []
+        assert elapsed >= 0.25
+        assert elapsed < 1.5
 
-    async def test_listens_for_the_whole_duration(self) -> None:
+    @staticmethod
+    async def test_listens_for_the_whole_duration() -> None:
         """Projectors answer after a random delay (§3.2.1): an answer in the last moments still counts."""
         async with udp_projector(ACKN, delay_seconds=0.5) as server:
             start = time.monotonic()
             results = await search_all(**search_arguments(server, duration_seconds=0.9))
             elapsed = time.monotonic() - start
-        self.assertEqual(len(results), 1)
-        self.assertGreaterEqual(elapsed, 0.8)
+        assert len(results) == 1
+        assert elapsed >= 0.8
 
-    async def test_answer_after_the_duration_is_not_waited_for(self) -> None:
+    @staticmethod
+    async def test_answer_after_the_duration_is_not_waited_for() -> None:
         async with udp_projector(ACKN, delay_seconds=1.5) as server:
             start = time.monotonic()
             results = await search_all(**search_arguments(server, duration_seconds=0.3))
             elapsed = time.monotonic() - start
-        self.assertEqual(results, [])
-        self.assertLess(elapsed, 1.2)
+        assert results == []
+        assert elapsed < 1.2
 
-    async def test_local_port(self) -> None:
+    @staticmethod
+    async def test_local_port() -> None:
         """The request is sent from `local_port`, where the answer may be expected (Fig. 1)."""
         port = unused_udp_port()
         async with udp_projector(ACKN) as server:
             await search_all(**search_arguments(server, local_port=port))
-        self.assertEqual(server.requests[0][1], (LOCALHOST, port))
+        assert server.requests[0][1] == (LOCALHOST, port)
 
-    async def test_several_broadcast_addresses(self) -> None:
+    @staticmethod
+    async def test_several_broadcast_addresses() -> None:
         """The request goes to every address, once each."""
         async with udp_projector(ACKN) as server:
             await search_all(**search_arguments(server, broadcast_address=[LOCALHOST, "127.0.0.1"]))
-        self.assertEqual(len(server.requests), 1)
+        assert len(server.requests) == 1
 
     @unittest.skipUnless(ipv6_loopback_available(), "no IPv6 loopback")
-    async def test_ipv6(self) -> None:
+    @staticmethod
+    async def test_ipv6() -> None:
         async with udp_projector(ACKN, host="::1") as server:
             results = await search_all(**search_arguments(server, broadcast_address="::1", local_address="::1"))
-        self.assertEqual(results, [aiopjlink2.SearchResult("::1", MAC)])
+        assert results == [aiopjlink2.SearchResult("::1", MAC)]
 
 
 class IterTests(unittest.IsolatedAsyncioTestCase):
     """`search_iter` hands over each projector as soon as it answers, and can be stopped."""
 
-    async def test_yields_before_the_duration_is_over(self) -> None:
+    @staticmethod
+    async def test_yields_before_the_duration_is_over() -> None:
         async with udp_projector(ACKN) as server:
             start = time.monotonic()
             async with contextlib.aclosing(aiopjlink2.search(**search_arguments(server, duration_seconds=5))) as found:
                 first = await anext(found)
             elapsed = time.monotonic() - start
-        self.assertEqual(first, aiopjlink2.SearchResult(LOCALHOST, MAC))
-        self.assertLess(elapsed, 2)
+        assert first == aiopjlink2.SearchResult(LOCALHOST, MAC)
+        assert elapsed < 2
 
-    async def test_slow_consumer_is_left_alone_and_loses_nothing(self) -> None:
+    @staticmethod
+    async def test_slow_consumer_is_left_alone_and_loses_nothing() -> None:
         """The time limit is not a timer running against the caller, and answers that came in time are kept.
 
         Both answers arrive at once, the consumer needs longer than the whole `duration_seconds` for each of them.
@@ -292,7 +313,7 @@ class IterTests(unittest.IsolatedAsyncioTestCase):
             async for result in aiopjlink2.search(**search_arguments(server, duration_seconds=0.3)):
                 await asyncio.sleep(0.5)
                 found.append(result.mac_address)
-        self.assertEqual(found, [MAC, "aa:bb:cc:dd:ee:ff"])
+        assert found == [MAC, "aa:bb:cc:dd:ee:ff"]
 
     @staticmethod
     async def test_stopping_early_releases_the_port_at_once() -> None:
@@ -318,18 +339,20 @@ class IterTests(unittest.IsolatedAsyncioTestCase):
             with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as sock:
                 sock.bind((LOCALHOST, port))
 
-    async def test_searches_in_a_row_on_the_same_port(self) -> None:
+    @staticmethod
+    async def test_searches_in_a_row_on_the_same_port() -> None:
         """Back to back, as when a Home Assistant config flow searches again: the port is free every time."""
         port = unused_udp_port()
         async with udp_projector(ACKN) as server:
             for _ in range(3):
                 results = await search_all(**search_arguments(server, duration_seconds=0.2, local_port=port))
-                self.assertEqual(len(results), 1)
+                assert len(results) == 1
 
-    async def test_nothing_happens_before_the_first_iteration(self) -> None:
+    @staticmethod
+    async def test_nothing_happens_before_the_first_iteration() -> None:
         async with udp_projector(ACKN) as server:
             aiopjlink2.search(**search_arguments(server))
-        self.assertEqual(server.requests, [])
+        assert server.requests == []
 
 
 class SearchErrorTests(unittest.IsolatedAsyncioTestCase):
@@ -343,8 +366,8 @@ class SearchErrorTests(unittest.IsolatedAsyncioTestCase):
             async with udp_projector() as server:
                 with self.assertRaises(aiopjlink2.PJLinkNoConnectionError) as err:
                     await search_all(**search_arguments(server, local_port=port))
-        self.assertTrue(str(err.exception).startswith("search failed - "), str(err.exception))
-        self.assertIsInstance(err.exception, aiopjlink2.PJLinkConnectionError)
+        assert str(err.exception).startswith("search failed - "), str(err.exception)
+        assert isinstance(err.exception, aiopjlink2.PJLinkConnectionError)
 
     async def test_local_address_not_on_this_machine(self) -> None:
         async with udp_projector() as server:
@@ -359,10 +382,11 @@ class SearchErrorTests(unittest.IsolatedAsyncioTestCase):
                 start = time.monotonic()
                 with self.assertRaises(aiopjlink2.PJLinkNoConnectionError) as err:
                     await search_all(**search_arguments(server, duration_seconds=5))
-        self.assertLess(time.monotonic() - start, 1)
-        self.assertIn("Network is unreachable", str(err.exception))
+        assert time.monotonic() - start < 1
+        assert "Network is unreachable" in str(err.exception)
 
-    async def test_one_address_that_cannot_be_sent_to(self) -> None:
+    @staticmethod
+    async def test_one_address_that_cannot_be_sent_to() -> None:
         """One network being down does not stop the search of the others."""
         unreachable = "198.51.100.255"
         real_sendto = socket.socket.sendto
@@ -375,7 +399,7 @@ class SearchErrorTests(unittest.IsolatedAsyncioTestCase):
         async with udp_projector(ACKN) as server:
             with mock.patch.object(socket.socket, "sendto", flaky_sendto):
                 results = await search_all(**search_arguments(server, broadcast_address=[unreachable, LOCALHOST]))
-        self.assertEqual(len(results), 1)
+        assert len(results) == 1
 
     async def test_no_socket_can_be_made(self) -> None:
         """E.g. a machine without IPv6: the search cannot start, and says so like any other failure of the network."""
@@ -385,7 +409,7 @@ class SearchErrorTests(unittest.IsolatedAsyncioTestCase):
                 self.assertRaises(aiopjlink2.PJLinkNoConnectionError) as err,
             ):
                 await search_all(**search_arguments(server))
-        self.assertEqual(str(err.exception), f"search failed - [Errno {errno.EAFNOSUPPORT}] not supported")
+        assert str(err.exception) == f"search failed - [Errno {errno.EAFNOSUPPORT}] not supported"
 
     async def test_socket_is_not_leaked_when_the_loop_cannot_take_it(self) -> None:
         """The port was bound already: whatever goes wrong next, it is given back."""
@@ -399,11 +423,12 @@ class SearchErrorTests(unittest.IsolatedAsyncioTestCase):
             with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as sock:
                 sock.bind((LOCALHOST, port))
 
-    async def test_undeliverable_datagram_is_no_error(self) -> None:
+    @staticmethod
+    async def test_undeliverable_datagram_is_no_error() -> None:
         """The operating system may report an earlier datagram as undeliverable (ICMP). It is no reason to stop."""
         queue: asyncio.Queue[aiopjlink2.SearchResult] = asyncio.Queue()
         _SearchProtocol(queue).error_received(ConnectionRefusedError(errno.ECONNREFUSED, "refused"))
-        self.assertTrue(queue.empty())
+        assert queue.empty()
 
     async def test_invalid_arguments(self) -> None:
         """Rejected before anything is sent."""
@@ -426,4 +451,4 @@ class SearchErrorTests(unittest.IsolatedAsyncioTestCase):
             for name, overrides in cases.items():
                 with self.subTest(name), self.assertRaises(ValueError):
                     await search_all(**search_arguments(server, **overrides))
-        self.assertEqual(server.requests, [])
+        assert server.requests == []
