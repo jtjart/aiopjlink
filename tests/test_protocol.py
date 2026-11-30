@@ -64,9 +64,6 @@ class ProtocolTests(unittest.IsolatedAsyncioTestCase):
             PJCommand("ABCD", "é" * 65, PJClass.ONE)
         self.assertEqual(str(err.exception), "command param is larger than 128 bytes")
 
-        # ... and one byte in the encoding the line is actually sent in, if that is Latin-1.
-        PJCommand("ABCD", "é" * 65, PJClass.ONE, encoding="latin-1")
-
     async def test_bad_command_rejected_before_connecting(self) -> None:
         """A malformed command fails fast, without touching the network."""
 
@@ -77,17 +74,12 @@ class ProtocolTests(unittest.IsolatedAsyncioTestCase):
             await link._transmit(PJCommand("abcd", "?", PJClass.ONE))
         self.assertEqual(str(err.exception), "command is not uppercase")
 
-    async def test_oversized_or_unencodable_command_rejected_before_connecting(self) -> None:
-        """The byte limit is checked in the link's encoding, and bad input never reaches the network."""
+    async def test_oversized_command_rejected_before_connecting(self) -> None:
+        """The UTF-8 byte limit is checked, and bad input never reaches the network."""
         link = client_for(unused_port(), timeout_seconds=0.5)
         with self.assertRaises(aiopjlink2.PJLinkProtocolError) as err:
             await link._transmit(PJCommand("NAME", "é" * 65, PJClass.ONE))
         self.assertEqual(str(err.exception), "command param is larger than 128 bytes")
-
-        # Text the encoding cannot represent is a `ValueError` too (`UnicodeEncodeError` is one).
-        ascii_link = client_for(unused_port(), timeout_seconds=0.5, encoding="ascii")
-        with self.assertRaises(ValueError):
-            await ascii_link._transmit(PJCommand("NAME", "é", pjclass=aiopjlink2.PJClass.ONE, encoding="ascii"))
 
     async def test_response_parsing(self) -> None:
         """Ensure that errors generate the correct responses."""
@@ -208,20 +200,12 @@ class ProtocolTests(unittest.IsolatedAsyncioTestCase):
             with self.assertRaises(aiopjlink2.PJLinkConnectionClosedError):
                 await client.power.get()
 
-    async def test_free_text_in_another_encoding_is_still_returned(self) -> None:
-        """The spec says UTF-8, but a Latin-1 projector name must not make `projector_name()` fail."""
-        reply = "%1NAME=Büro Beamer\r".encode("latin-1")
+    async def test_free_text_with_invalid_utf8_is_returned_safely(self) -> None:
+        """Undecodable UTF-8 bytes are replaced instead of making `projector_name()` fail."""
+        reply = b"%1NAME=B\xfcro Beamer\r"
 
-        # Undecodable bytes are replaced ...
         async with mock_client_server_noauth() as (server, client), server.when(b"%1NAME ?\r", respond_with=reply):
             self.assertEqual(await client.info.projector_name(), "B\ufffdro Beamer")
-
-        # ... and the name is exact if the projector's encoding is given.
-        async with (
-            mock_client_server_noauth(encoding="latin-1") as (server, client),
-            server.when(b"%1NAME ?\r", respond_with=reply),
-        ):
-            self.assertEqual(await client.info.projector_name(), "Büro Beamer")
 
     async def test_garbled_value_is_not_taken_for_a_value(self) -> None:
         """Replacing undecodable bytes must not let garbage pass for a status value."""

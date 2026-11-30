@@ -31,13 +31,12 @@ class PJCommand:
     """A command line to send: a four-letter command with its parameter, in the format of §2.1.
 
     Creating one checks the protocol limits: the command is upper case and exactly 4 bytes, and the parameter is
-    at most 128 bytes, both counted in `encoding`. `line` is the text to send, ending in CR.
+    at most 128 bytes, both counted in UTF-8. `line` is the text to send, ending in CR.
 
     Args:
         name: Four-letter PJLink command.
         parameter: Command parameter.
         pjclass: PJLink class of the command.
-        encoding: Text encoding used to count bytes and format the command.
 
     Raises:
         PJLinkProtocolError: The command or parameter exceeds the protocol limits.
@@ -47,7 +46,6 @@ class PJCommand:
     parameter: str
     pjclass: PJClass
 
-    encoding: str = field(default="utf-8", kw_only=True, repr=False)
     line: str = field(init=False, repr=False)
 
     def __post_init__(self) -> None:
@@ -55,9 +53,9 @@ class PJCommand:
 
         if not self.name.isupper():
             raise PJLinkProtocolError("command is not uppercase")
-        if len(self.name.encode(self.encoding)) != _COMMAND_LENGTH:
+        if len(self.name.encode()) != _COMMAND_LENGTH:
             raise PJLinkProtocolError("command is not 4 bytes")
-        if len(self.parameter.encode(self.encoding)) > _MAX_COMMAND_PARAM_LENGTH:
+        if len(self.parameter.encode()) > _MAX_COMMAND_PARAM_LENGTH:
             raise PJLinkProtocolError("command param is larger than 128 bytes")
 
         formatted_line = f"%{self.pjclass.value}{self.name} {self.parameter}\r"

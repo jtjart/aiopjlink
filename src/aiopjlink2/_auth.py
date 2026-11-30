@@ -43,7 +43,7 @@ def authentication_required(welcome_line: str) -> bool:
     return True
 
 
-def build_md5_request(welcome_line: str, command_line: str, password: str | None, encoding: str = "utf-8") -> bytes:
+def build_md5_request(welcome_line: str, command_line: str, password: str | None) -> bytes:
     """Turn the projector's welcome line and a command line into the bytes to send (§5.1, §5.2).
 
     Returns:
@@ -54,17 +54,17 @@ def build_md5_request(welcome_line: str, command_line: str, password: str | None
         PJLinkAuthenticationError: Password authentication is required but no password was supplied.
     """
     if not authentication_required(welcome_line):
-        return command_line.encode(encoding)
+        return command_line.encode()
 
     if password is None:
         raise PJLinkAuthenticationError("password required")
 
     # Read the random number used to salt the password (excluding the terminating `\r`).
     token = welcome_line[9:-1]
-    salted_password = (token + password).encode("utf-8")
+    salted_password = (token + password).encode()
     # PJLink authentication is specified as MD5(token + password); keep for protocol compatibility.
     digest = hashlib.md5(salted_password, usedforsecurity=False).hexdigest()
-    return digest.encode(encoding) + command_line.encode(encoding)
+    return digest.encode() + command_line.encode()
 
 
 def parse_security_reply(reply: str) -> str | None:
@@ -87,7 +87,7 @@ def parse_security_reply(reply: str) -> str | None:
     return None
 
 
-def build_sha256_request(projector_nonce: str, command_line: str, password: str, encoding: str = "utf-8") -> bytes:
+def build_sha256_request(projector_nonce: str, command_line: str, password: str) -> bytes:
     """Build the first command bytes for a SHA256-authenticated connection (§5.1, (1-4) and (1-5)).
 
     The digest uses the XOR of the projector and controller nonces followed by the password.
@@ -97,7 +97,6 @@ def build_sha256_request(projector_nonce: str, command_line: str, password: str,
         projector_nonce: The 32-hex-character nonce returned by the projector.
         command_line: The PJLink command line to send.
         password: The projector password.
-        encoding: The encoding used for the outgoing bytes.
 
     Returns:
         The controller nonce and SHA256 digest, followed by the command line.
@@ -107,5 +106,5 @@ def build_sha256_request(projector_nonce: str, command_line: str, password: str,
         projector_byte ^ controller_byte
         for projector_byte, controller_byte in zip(bytes.fromhex(projector_nonce), own_nonce, strict=True)
     )
-    digest = hashlib.sha256((combined_nonce.hex() + password).encode("utf-8")).hexdigest()
-    return (own_nonce.hex() + digest).encode(encoding) + command_line.encode(encoding)
+    digest = hashlib.sha256((combined_nonce.hex() + password).encode()).hexdigest()
+    return (own_nonce.hex() + digest).encode() + command_line.encode()
