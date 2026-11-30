@@ -3,6 +3,8 @@ import hashlib
 import unittest
 from unittest.mock import patch
 
+import pytest
+
 import aiopjlink2
 from aiopjlink2._debug import redact_debug_payload
 from aiopjlink2.client import _Session
@@ -34,57 +36,61 @@ class AuthTests(unittest.IsolatedAsyncioTestCase):
                 value = await client.power.get()
                 assert value == aiopjlink2.Power.State.OFF
 
-    async def test_auth_malformed(self) -> None:
+    @staticmethod
+    async def test_auth_malformed() -> None:
         """Tests the projector sending back a malformed welcome message generates a `PJLinkProtocolError`."""
 
         async with mock_tcp_pjlink() as server:
             server.open_and_send(b"PJLINK XXX\r")
 
-            with self.assertRaises(aiopjlink2.PJLinkProtocolError):
+            with pytest.raises(aiopjlink2.PJLinkProtocolError):
                 link = server.client()
                 await link.power.get()
 
-    async def test_auth_malformed_security_message(self) -> None:
+    @staticmethod
+    async def test_auth_malformed_security_message() -> None:
         """Auth is announced (`1`) but the token is not separated by a space: `PJLinkProtocolError`."""
 
         async with mock_tcp_pjlink() as server:
             server.open_and_send(b"PJLINK 1X21d0e96e\r")
 
             # Rejected before any command (or password hash) is sent.
-            with self.assertRaises(aiopjlink2.PJLinkProtocolError) as err:
+            with pytest.raises(aiopjlink2.PJLinkProtocolError) as err:
                 link = server.client(password="abc123")
                 await link.power.get()
-            assert "unrecognized auth method" in str(err.exception)
+            assert "unrecognized auth method" in str(err.value)
 
-    async def test_auth_no_welcome(self) -> None:
+    @staticmethod
+    async def test_auth_no_welcome() -> None:
         """A projector that accepts the connection but sends no welcome message is a `PJLinkNoConnectionError`."""
 
         async with mock_tcp_pjlink() as server:
             # No `open_and_send`: the projector accepts the connection but sends no welcome message.
             # That is the same error as for a missing response to a command.
-            with self.assertRaises(aiopjlink2.PJLinkNoConnectionError) as err:
+            with pytest.raises(aiopjlink2.PJLinkNoConnectionError) as err:
                 link = server.client(timeout_seconds=0.5)
                 await link.power.get()
 
-            assert "welcome message" in str(err.exception)
+            assert "welcome message" in str(err.value)
 
-    async def test_auth_no_server(self) -> None:
+    @staticmethod
+    async def test_auth_no_server() -> None:
         """Tests that the client honors the timeout if no server responds to the connection."""
 
         # CONDITION 1: Nothing listens on the port: refused, or a timeout where the OS drops the packet.
-        with self.assertRaises(aiopjlink2.PJLinkNoConnectionError) as err:
+        with pytest.raises(aiopjlink2.PJLinkNoConnectionError) as err:
             link = client_for(unused_port(), timeout_seconds=0.5)
             await link.power.get()
         # Accept either error message for compatibility
-        assert str(err.exception).startswith("timeout - projector did not accept the connection in time") or str(
-            err.exception
-        ).startswith("connection failed"), f"Unexpected error message: {err.exception!s}"
+        assert str(err.value).startswith("timeout - projector did not accept the connection in time") or str(
+            err.value
+        ).startswith("connection failed"), f"Unexpected error message: {err.value!s}"
 
         # CONDITION 2: The host cannot be reached by the OS.
-        with self.assertRaises(aiopjlink2.PJLinkNoConnectionError) as err:
+        with pytest.raises(aiopjlink2.PJLinkNoConnectionError) as err:
             link = aiopjlink2.PJLink(address="0.0.0.0", port=unused_port(), password=None, timeout_seconds=0.5)
             await link.power.get()
-        assert "connection failed" in str(err.exception)
+        assert "connection failed" in str(err.value)
 
     async def test_auth_valid_pw(self) -> None:
         """Tests a connection with valid authentication."""
@@ -101,7 +107,8 @@ class AuthTests(unittest.IsolatedAsyncioTestCase):
                 self.addAsyncCleanup(link.close)
                 await link.power.get()
 
-    async def test_auth_invalid_pw(self) -> None:
+    @staticmethod
+    async def test_auth_invalid_pw() -> None:
         """Tests a connection with invalid authentication."""
 
         # Server sends the auth challenge: token='21d0e96e'; password='abc123'
@@ -112,22 +119,24 @@ class AuthTests(unittest.IsolatedAsyncioTestCase):
             salted_password = hashlib.md5(b"21d0e96eINVALIDPW").hexdigest().encode()
             cmd = bytes(salted_password) + b"%1POWR ?\r"
             async with server.when(cmd, respond_with=b"PJLINK ERRA\r"):
-                with self.assertRaises(aiopjlink2.PJLinkAuthenticationError):
+                with pytest.raises(aiopjlink2.PJLinkAuthenticationError):
                     link = server.client(password="INVALIDPW", authentication=aiopjlink2.PJAuth.MD5)
                     await link.power.get()
 
-    async def test_auth_missing_pw(self) -> None:
+    @staticmethod
+    async def test_auth_missing_pw() -> None:
         """Tests a projector that wants a password when none was given."""
 
         async with mock_tcp_pjlink() as server:
             server.open_and_send(b"PJLINK 1 21d0e96e\r")
 
-            with self.assertRaises(aiopjlink2.PJLinkAuthenticationError) as err:
+            with pytest.raises(aiopjlink2.PJLinkAuthenticationError) as err:
                 link = server.client()
                 await link.power.get()
-            assert str(err.exception) == "password required"
+            assert str(err.value) == "password required"
 
-    async def test_auth_wrong_password_projector_hangs_up(self) -> None:
+    @staticmethod
+    async def test_auth_wrong_password_projector_hangs_up() -> None:
         """A projector that closes instead of sending ERRA is reported as a password problem."""
 
         async def hang_up(reader: asyncio.StreamReader, writer: asyncio.StreamWriter) -> None:
@@ -138,10 +147,11 @@ class AuthTests(unittest.IsolatedAsyncioTestCase):
 
         async with raw_tcp_server(hang_up) as server:
             link = server.client(password="wrong", timeout_seconds=2.0)
-            with self.assertRaises(aiopjlink2.PJLinkAuthenticationError):
+            with pytest.raises(aiopjlink2.PJLinkAuthenticationError):
                 await link.power.get()
 
-    async def test_send_failure_is_not_reported_as_a_password_error(self) -> None:
+    @staticmethod
+    async def test_send_failure_is_not_reported_as_a_password_error() -> None:
         """A failure while sending the digest is a connection error, not a rejected password."""
 
         async def handler(reader: asyncio.StreamReader, writer: asyncio.StreamWriter) -> None:
@@ -158,11 +168,12 @@ class AuthTests(unittest.IsolatedAsyncioTestCase):
             link = server.client(timeout_seconds=0.5)
             with (
                 patch.object(aiopjlink2.PJLink, "_send", fail_send),
-                self.assertRaises(aiopjlink2.PJLinkConnectionClosedError),
+                pytest.raises(aiopjlink2.PJLinkConnectionClosedError),
             ):
                 await link.power.get()
 
-    async def test_hang_up_after_successful_auth_is_a_connection_error(self) -> None:
+    @staticmethod
+    async def test_hang_up_after_successful_auth_is_a_connection_error() -> None:
         """Once the password has worked, a later hang-up is not blamed on the password."""
         connections = 0
 
@@ -182,5 +193,5 @@ class AuthTests(unittest.IsolatedAsyncioTestCase):
                 password="abc123", timeout_seconds=0.5, persistent=False, authentication=aiopjlink2.PJAuth.MD5
             )
             await link.power.get()
-            with self.assertRaises(aiopjlink2.PJLinkConnectionClosedError):
+            with pytest.raises(aiopjlink2.PJLinkConnectionClosedError):
                 await link.power.get()

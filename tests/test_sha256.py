@@ -14,6 +14,8 @@ import unittest
 from collections.abc import Iterable
 from unittest.mock import patch
 
+import pytest
+
 import aiopjlink2
 from aiopjlink2 import PJAuth, Power
 from aiopjlink2._auth import authentication_required, build_sha256_request, parse_security_reply
@@ -241,7 +243,7 @@ class SpecExampleTests(unittest.TestCase):
         assert authentication_required("PJLINK 1 21d0e96e\r")
         assert not authentication_required("PJLINK 0\r")
         for bad in ("PJLINK\r", "PJLINK X\r", "PJLINK 1X21d0e96e\r", "PJLINK 2 21d0e96e\r", "HELLO WORLD\r"):
-            with self.subTest(welcome=bad), self.assertRaises(aiopjlink2.PJLinkProtocolError):
+            with self.subTest(welcome=bad), pytest.raises(aiopjlink2.PJLinkProtocolError):
                 authentication_required(bad)
 
 
@@ -272,21 +274,23 @@ class Sha256Tests(unittest.IsolatedAsyncioTestCase):
         assert projector.inquiries == 3
         assert projector.authenticated_with == ["sha256"] * 3
 
-    async def test_wrong_password(self) -> None:
+    @staticmethod
+    async def test_wrong_password() -> None:
         """`ERRA` for a digest is a password error, and the link does not retry with MD5."""
         projector = SecureProjector(md5=False)
         async with raw_tcp_server(projector) as server:
             link = server.client(password="wrong", timeout_seconds=2)
-            with self.assertRaises(aiopjlink2.PJLinkAuthenticationError):
+            with pytest.raises(aiopjlink2.PJLinkAuthenticationError):
                 await link.power.get()
         assert projector.connections == 1
 
-    async def test_missing_password_is_reported_before_anything_is_asked(self) -> None:
+    @staticmethod
+    async def test_missing_password_is_reported_before_anything_is_asked() -> None:
         projector = SecureProjector()
         async with raw_tcp_server(projector) as server:
-            with self.assertRaises(aiopjlink2.PJLinkAuthenticationError) as err:
+            with pytest.raises(aiopjlink2.PJLinkAuthenticationError) as err:
                 await server.client(timeout_seconds=2).power.get()
-        assert str(err.exception) == "password required"
+        assert str(err.value) == "password required"
         assert projector.lines == []
 
     @staticmethod
@@ -344,11 +348,12 @@ class LegacyFallbackTests(unittest.IsolatedAsyncioTestCase):
             assert await link.power.get() == Power.State.ON
             await link.close()
 
-    async def test_wrong_password_on_a_legacy_projector_is_still_a_password_error(self) -> None:
+    @staticmethod
+    async def test_wrong_password_on_a_legacy_projector_is_still_a_password_error() -> None:
         projector = SecureProjector(sha256=False)
         async with raw_tcp_server(projector) as server:
             link = server.client(password="wrong", timeout_seconds=2)
-            with self.assertRaises(aiopjlink2.PJLinkAuthenticationError):
+            with pytest.raises(aiopjlink2.PJLinkAuthenticationError):
                 await link.power.get()
 
     async def test_sha256_only_mode_never_downgrades(self) -> None:
@@ -357,9 +362,9 @@ class LegacyFallbackTests(unittest.IsolatedAsyncioTestCase):
                 projector = SecureProjector(sha256=False, on_inquiry=behavior)
                 async with raw_tcp_server(projector) as server:
                     link = server.client(password=PASSWORD, timeout_seconds=2, authentication=PJAuth.SHA256)
-                    with self.assertRaises(aiopjlink2.PJLinkNotSupportedError) as err:
+                    with pytest.raises(aiopjlink2.PJLinkNotSupportedError) as err:
                         await link.lamps.hours()
-                    assert str(err.exception) == "SHA256 authentication not supported by the projector"
+                    assert str(err.value) == "SHA256 authentication not supported by the projector"
                 assert projector.authenticated_with == []
                 assert [line for line in projector.lines if line != b"PJLINK 2\r"] == []
 
@@ -395,21 +400,23 @@ class LegacyFallbackTests(unittest.IsolatedAsyncioTestCase):
         assert projector.authenticated_with == ["sha256"]
         assert (projector.inquiries, projector.connections) == (2, 3)
 
-    async def test_a_projector_that_said_no_is_not_asked_again_after_a_wrong_password(self) -> None:
+    @staticmethod
+    async def test_a_projector_that_said_no_is_not_asked_again_after_a_wrong_password() -> None:
         projector = SecureProjector(sha256=False, on_inquiry="ERR1")
         async with raw_tcp_server(projector) as server:
             link = server.client(password="wrong", timeout_seconds=3)
-            with self.assertRaises(aiopjlink2.PJLinkAuthenticationError):
+            with pytest.raises(aiopjlink2.PJLinkAuthenticationError):
                 await link.power.get()
         assert (projector.inquiries, projector.connections) == (1, 2)
 
-    async def test_wrong_password_on_a_silent_projector_is_a_password_error(self) -> None:
+    @staticmethod
+    async def test_wrong_password_on_a_silent_projector_is_a_password_error() -> None:
         """Both tries fail within the deadline; the result is `PJLinkAuthenticationError`, not a timeout."""
         projector = SecureProjector(sha256=False, on_inquiry="silent")
         async with raw_tcp_server(projector) as server:
             link = server.client(password="wrong", timeout_seconds=2)
             start = time.monotonic()
-            with self.assertRaises(aiopjlink2.PJLinkAuthenticationError):
+            with pytest.raises(aiopjlink2.PJLinkAuthenticationError):
                 await link.power.get()
             assert time.monotonic() - start < 3
         assert projector.inquiries == 2
@@ -437,10 +444,11 @@ class LegacyFallbackTests(unittest.IsolatedAsyncioTestCase):
             with self.subTest(procedure=name):
                 async with raw_tcp_server(projector) as server:
                     link = server.client(password="wrong", timeout_seconds=1)
-                    with self.assertRaises(aiopjlink2.PJLinkAuthenticationError):
+                    with pytest.raises(aiopjlink2.PJLinkAuthenticationError):
                         await link.power.get()
 
-    async def test_wrong_password_on_the_second_try_is_a_password_error_not_a_timeout(self) -> None:
+    @staticmethod
+    async def test_wrong_password_on_the_second_try_is_a_password_error_not_a_timeout() -> None:
         """The projector sits on a wrong SHA256 digest past the deadline (§5.1: two seconds):
         still `PJLinkAuthenticationError`.
         """
@@ -450,19 +458,21 @@ class LegacyFallbackTests(unittest.IsolatedAsyncioTestCase):
         async with raw_tcp_server(projector) as server:
             link = server.client(password="wrong", timeout_seconds=3)
             start = time.monotonic()
-            with self.assertRaises(aiopjlink2.PJLinkAuthenticationError):
+            with pytest.raises(aiopjlink2.PJLinkAuthenticationError):
                 await link.power.get()
             assert time.monotonic() - start < 6
 
-    async def test_sha256_only_mode_has_no_second_try(self) -> None:
+    @staticmethod
+    async def test_sha256_only_mode_has_no_second_try() -> None:
         projector = SecureProjector(sha256=True, md5=False, password="right")
         async with raw_tcp_server(projector) as server:
             link = server.client(password="wrong", timeout_seconds=2, authentication=PJAuth.SHA256)
-            with self.assertRaises(aiopjlink2.PJLinkAuthenticationError):
+            with pytest.raises(aiopjlink2.PJLinkAuthenticationError):
                 await link.power.get()
         assert projector.connections == 1
 
-    async def test_silence_is_remembered_so_a_projector_is_not_asked_again_and_again(self) -> None:
+    @staticmethod
+    async def test_silence_is_remembered_so_a_projector_is_not_asked_again_and_again() -> None:
         """Silence, then the new connection is dropped: MD5 is assumed, and the next command does not ask again.
 
         A projector that cannot cope with the question (guideline behavior 6: it hangs up only after 30 s, and
@@ -471,30 +481,32 @@ class LegacyFallbackTests(unittest.IsolatedAsyncioTestCase):
         projector = SecureProjector(sha256=False, on_inquiry="silent", drop={2})
         async with raw_tcp_server(projector) as server:
             link = server.client(password=PASSWORD, timeout_seconds=2)
-            with self.assertRaises(aiopjlink2.PJLinkConnectionClosedError):
+            with pytest.raises(aiopjlink2.PJLinkConnectionClosedError):
                 await link.power.get()
             assert await link.power.get() == Power.State.ON
             await link.close()
         assert projector.inquiries == 1
         assert projector.authenticated_with == ["md5"]
 
-    async def test_a_sha256_projector_that_missed_the_question_is_put_right(self) -> None:
+    @staticmethod
+    async def test_a_sha256_projector_that_missed_the_question_is_put_right() -> None:
         """MD5 is assumed after silence; if that projector turns out to do SHA256 the next command finds out."""
         projector = SecureProjector(sha256=True, md5=False, ignore_inquiries=1, drop={2})
         async with raw_tcp_server(projector) as server:
             link = server.client(password=PASSWORD, timeout_seconds=2)
-            with self.assertRaises(aiopjlink2.PJLinkConnectionClosedError):
+            with pytest.raises(aiopjlink2.PJLinkConnectionClosedError):
                 await link.power.get()
             assert await link.power.get() == Power.State.ON  # MD5 rejected, SHA256 at once.
             await link.close()
         assert projector.authenticated_with == ["sha256"]
 
-    async def test_a_rejected_password_does_not_poison_the_link(self) -> None:
+    @staticmethod
+    async def test_a_rejected_password_does_not_poison_the_link() -> None:
         """Once the password is right (it was changed on the projector), the same link works again."""
         projector = SecureProjector(sha256=False, on_inquiry="silent", password="other")
         async with raw_tcp_server(projector) as server:
             link = server.client(password=PASSWORD, timeout_seconds=2)
-            with self.assertRaises(aiopjlink2.PJLinkAuthenticationError):
+            with pytest.raises(aiopjlink2.PJLinkAuthenticationError):
                 await link.power.get()
             projector.password = PASSWORD
             assert await link.power.get() == Power.State.ON
@@ -505,7 +517,8 @@ class LegacyFallbackTests(unittest.IsolatedAsyncioTestCase):
 class DigestAnswerTimeTests(unittest.IsolatedAsyncioTestCase):
     """A command with a digest gets at least 3 s to be answered (a projector may wait 2 s before rejecting it)."""
 
-    async def test_silence_after_a_digest_is_a_timeout_after_about_three_seconds(self) -> None:
+    @staticmethod
+    async def test_silence_after_a_digest_is_a_timeout_after_about_three_seconds() -> None:
         async def deaf(reader: asyncio.StreamReader, writer: asyncio.StreamWriter) -> None:
             writer.write(f"PJLINK 1 {TOKEN}\r".encode())
             await writer.drain()
@@ -515,12 +528,13 @@ class DigestAnswerTimeTests(unittest.IsolatedAsyncioTestCase):
         async with raw_tcp_server(deaf) as server:
             link = server.client(password=PASSWORD, timeout_seconds=1, authentication=PJAuth.MD5)
             start = time.monotonic()
-            with self.assertRaises(aiopjlink2.PJLinkNoConnectionError):
+            with pytest.raises(aiopjlink2.PJLinkNoConnectionError):
                 await link.power.get()
             assert time.monotonic() - start > 2.5
             assert time.monotonic() - start < 4
 
-    async def test_no_digest_no_extra_time(self) -> None:
+    @staticmethod
+    async def test_no_digest_no_extra_time() -> None:
         """Without a password the deadline is `timeout_seconds`, as it always was."""
 
         async def deaf(reader: asyncio.StreamReader, writer: asyncio.StreamWriter) -> None:
@@ -532,7 +546,7 @@ class DigestAnswerTimeTests(unittest.IsolatedAsyncioTestCase):
         async with raw_tcp_server(deaf) as server:
             link = server.client(timeout_seconds=1)
             start = time.monotonic()
-            with self.assertRaises(aiopjlink2.PJLinkNoConnectionError):
+            with pytest.raises(aiopjlink2.PJLinkNoConnectionError):
                 await link.power.get()
             assert time.monotonic() - start < 2
 
@@ -550,11 +564,12 @@ class ModeTests(unittest.IsolatedAsyncioTestCase):
         assert projector.inquiries == 0
         assert projector.authenticated_with == ["md5"]
 
-    async def test_md5_mode_against_a_sha256_only_projector(self) -> None:
+    @staticmethod
+    async def test_md5_mode_against_a_sha256_only_projector() -> None:
         projector = SecureProjector(sha256=True, md5=False)
         async with raw_tcp_server(projector) as server:
             link = server.client(password=PASSWORD, timeout_seconds=2, authentication=PJAuth.MD5)
-            with self.assertRaises(aiopjlink2.PJLinkAuthenticationError):
+            with pytest.raises(aiopjlink2.PJLinkAuthenticationError):
                 await link.power.get()
 
     @staticmethod

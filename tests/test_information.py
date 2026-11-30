@@ -1,5 +1,7 @@
 import unittest
 
+import pytest
+
 import aiopjlink2
 from mock_projector import mock_client_server_noauth
 
@@ -35,7 +37,8 @@ class InfoGroup(unittest.IsolatedAsyncioTestCase):
                 serial_number = await client.info.serial_number()
                 assert not serial_number
 
-    async def test_pjlink_class(self) -> None:
+    @staticmethod
+    async def test_pjlink_class() -> None:
         """Query the PJLink class support."""
         async with mock_client_server_noauth() as (server, client):
             # Class 1 query (default).
@@ -52,10 +55,10 @@ class InfoGroup(unittest.IsolatedAsyncioTestCase):
                 assert response == aiopjlink2.PJClass.TWO
 
             # Unexpected class.
-            with self.assertRaises(aiopjlink2.PJLinkUnexpectedValueError) as err:
+            with pytest.raises(aiopjlink2.PJLinkUnexpectedValueError) as err:
                 async with server.when(b"%1CLSS ?\r", respond_with=b"%1CLSS=9\r"):
                     await client.info.pjlink_class()
-            assert str(err.exception) == "unexpected PJLink class"
+            assert str(err.value) == "unexpected PJLink class"
 
     @staticmethod
     async def test_info_other() -> None:

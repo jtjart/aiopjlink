@@ -1,5 +1,7 @@
 import unittest
 
+import pytest
+
 import aiopjlink2
 from mock_projector import mock_client_server_noauth
 
@@ -7,7 +9,8 @@ from mock_projector import mock_client_server_noauth
 class VolumeGroups(unittest.IsolatedAsyncioTestCase):
     """PJLink volume increments and decrements correctly."""
 
-    async def test_change_volume(self) -> None:
+    @staticmethod
+    async def test_change_volume() -> None:
         """Volume turns up and down for speaker and microphone."""
         async with mock_client_server_noauth() as (server, client):
             # Turn up mic.
@@ -27,7 +30,7 @@ class VolumeGroups(unittest.IsolatedAsyncioTestCase):
                 await client.speaker.turn_down()
 
             # Unexpected.
-            with self.assertRaises(aiopjlink2.PJLinkUnexpectedValueError) as err:
+            with pytest.raises(aiopjlink2.PJLinkUnexpectedValueError) as err:
                 async with server.when(b"%2SVOL 1\r", respond_with=b"%2SVOL=2\r"):
                     await client.speaker.turn_up()
-            assert str(err.exception) == "expected OK response"
+            assert str(err.value) == "expected OK response"

@@ -12,6 +12,8 @@ from collections.abc import Sequence
 from typing import Any
 from unittest import mock
 
+import pytest
+
 import aiopjlink2
 from aiopjlink2.client import _Session
 from mock_projector import RawServer, raw_tcp_server
@@ -139,26 +141,29 @@ class PersistentTests(unittest.IsolatedAsyncioTestCase):
             await link.close()
             assert projector.lines[2] == digest + b"%1POWR ?\r"
 
-    async def test_projector_error_keeps_the_connection(self) -> None:
+    @staticmethod
+    async def test_projector_error_keeps_the_connection() -> None:
         """ERR3 is a complete answer: the connection is fine and carries the next command."""
         projector = FakeProjector(replies=[b"%1POWR=ERR3\r"])
         async with raw_tcp_server(projector) as server, client_for_server(server) as link:
-            with self.assertRaises(aiopjlink2.PJLinkNotReadyError):
+            with pytest.raises(aiopjlink2.PJLinkNotReadyError):
                 await link.power.get()
             assert await link.power.get() == aiopjlink2.Power.State.ON
         assert projector.connections == 1
 
-    async def test_timeout_drops_the_connection(self) -> None:
+    @staticmethod
+    async def test_timeout_drops_the_connection() -> None:
         """A late answer must not be taken for the answer to the next command."""
         projector = FakeProjector(replies=[b"%1POWR=0\r"], delays_seconds={0: TIMEOUT_SECONDS * 1.4})
         async with raw_tcp_server(projector) as server, client_for_server(server) as link:
-            with self.assertRaises(aiopjlink2.PJLinkNoConnectionError):
+            with pytest.raises(aiopjlink2.PJLinkNoConnectionError):
                 await link.power.get()
             # The late "0" would be read here if the connection had been kept.
             assert await link.power.get() == aiopjlink2.Power.State.ON
         assert projector.connections == 2
 
-    async def test_canceled_command_drops_the_connection(self) -> None:
+    @staticmethod
+    async def test_canceled_command_drops_the_connection() -> None:
         """Same for a command whose caller gave up (e.g. a canceled service call)."""
         response_gate = asyncio.Event()
         projector = FakeProjector(replies=[b"%1POWR=0\r"], response_gate=response_gate)
@@ -166,7 +171,7 @@ class PersistentTests(unittest.IsolatedAsyncioTestCase):
             task = asyncio.create_task(link.power.get())
             await asyncio.wait_for(projector.command_received.wait(), timeout=5)
             task.cancel()
-            with self.assertRaises(asyncio.CancelledError):
+            with pytest.raises(asyncio.CancelledError):
                 await task
             response_gate.set()
             assert await link.power.get() == aiopjlink2.Power.State.ON
@@ -194,7 +199,8 @@ class PersistentTests(unittest.IsolatedAsyncioTestCase):
                 assert await link.power.get() == aiopjlink2.Power.State.ON
         assert projector.connections == 2
 
-    async def test_command_that_changes_something_is_not_repeated(self) -> None:
+    @staticmethod
+    async def test_command_that_changes_something_is_not_repeated() -> None:
         """The projector may have carried it out before it hung up, so the caller gets the error."""
         projector = FakeProjector(hang_up_after_answer=True)
         async with raw_tcp_server(projector) as server, client_for_server(server) as link:
@@ -202,7 +208,7 @@ class PersistentTests(unittest.IsolatedAsyncioTestCase):
             await projector.wait_for_closed_connections(1)
             with (
                 mock.patch.object(_Session, "usable", new_callable=mock.PropertyMock, return_value=True),
-                self.assertRaises(aiopjlink2.PJLinkConnectionClosedError),
+                pytest.raises(aiopjlink2.PJLinkConnectionClosedError),
             ):
                 await link.power.turn_on()
             # The failed connection was dropped: the next command works.
@@ -222,9 +228,10 @@ class PersistentTests(unittest.IsolatedAsyncioTestCase):
             assert await link.power.get() == aiopjlink2.Power.State.ON
         assert projector.connections == 2
 
-    async def test_idle_timeout_must_be_positive(self) -> None:
+    @staticmethod
+    async def test_idle_timeout_must_be_positive() -> None:
         for bad in (0, -1):
-            with self.assertRaises(ValueError):
+            with pytest.raises(ValueError):
                 aiopjlink2.PJLink(address="127.0.0.1", idle_timeout_seconds=bad)
 
     @staticmethod

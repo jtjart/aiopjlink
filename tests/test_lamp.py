@@ -1,5 +1,7 @@
 import unittest
 
+import pytest
+
 import aiopjlink2
 from mock_projector import mock_client_server_noauth
 
@@ -7,7 +9,8 @@ from mock_projector import mock_client_server_noauth
 class LampGroup(unittest.IsolatedAsyncioTestCase):
     """PJLink lamps report correctly."""
 
-    async def test_status(self) -> None:
+    @staticmethod
+    async def test_status() -> None:
         """Lamp status parses correctly for common values."""
         async with mock_client_server_noauth() as (server, client):
             # Two lamps (from PJLink test excel sheet)
@@ -32,27 +35,27 @@ class LampGroup(unittest.IsolatedAsyncioTestCase):
                 assert state == aiopjlink2.Lamp.State.OFF
 
             # No lamps in the projector.
-            with self.assertRaises(aiopjlink2.PJLinkNotSupportedError):
+            with pytest.raises(aiopjlink2.PJLinkNotSupportedError):
                 async with server.when(b"%1LAMP ?\r", respond_with=b"%1LAMP=ERR1\r"):
                     lamps = await client.lamps.status()
 
             # Unparsable feedback from projector.
-            with self.assertRaises(aiopjlink2.PJLinkUnexpectedValueError) as err:
+            with pytest.raises(aiopjlink2.PJLinkUnexpectedValueError) as err:
                 async with server.when(b"%1LAMP ?\r", respond_with=b"%1LAMP=1 0 10\r"):
                     lamps = await client.lamps.status()
-            assert str(err.exception) == "unparsable lamp status"
+            assert str(err.value) == "unparsable lamp status"
 
             # No lamp at all in the answer.
-            with self.assertRaises(aiopjlink2.PJLinkUnexpectedValueError) as err:
+            with pytest.raises(aiopjlink2.PJLinkUnexpectedValueError) as err:
                 async with server.when(b"%1LAMP ?\r", respond_with=b"%1LAMP=\r"):
                     lamps = await client.lamps.status()
-            assert str(err.exception) == "unparsable lamp status"
+            assert str(err.value) == "unparsable lamp status"
 
             # A lamp state that does not exist.
-            with self.assertRaises(aiopjlink2.PJLinkUnexpectedValueError) as err:
+            with pytest.raises(aiopjlink2.PJLinkUnexpectedValueError) as err:
                 async with server.when(b"%1LAMP ?\r", respond_with=b"%1LAMP=100 3\r"):
                     lamps = await client.lamps.status()
-            assert str(err.exception) == "unparsable lamp status"
+            assert str(err.value) == "unparsable lamp status"
 
     @staticmethod
     async def test_hours() -> None:

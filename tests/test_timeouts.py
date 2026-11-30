@@ -5,6 +5,8 @@ import unittest
 from typing import Any
 from unittest import mock
 
+import pytest
+
 import aiopjlink2
 from mock_projector import client_for, raw_tcp_server, until_hung_up, unused_port
 
@@ -23,13 +25,14 @@ def make_client(port: int, **options: Any) -> aiopjlink2.PJLink:
 class TimeoutTests(unittest.IsolatedAsyncioTestCase):
     """One overall deadline per command, and the error names the phase that ran out of time."""
 
-    async def _expect_timeout(self, port: int, exc_type: type[Exception] = aiopjlink2.PJLinkNoConnectionError) -> str:
+    @staticmethod
+    async def _expect_timeout(port: int, exc_type: type[Exception] = aiopjlink2.PJLinkNoConnectionError) -> str:
         """Run a command on `port`, return the exception and check it took about one timeout."""
         start = time.monotonic()
-        with self.assertRaises(exc_type) as err:
+        with pytest.raises(exc_type) as err:
             await make_client(port).power.get()
         assert time.monotonic() - start < TIMEOUT_SECONDS * 2
-        return str(err.exception)
+        return str(err.value)
 
     async def test_connect_phase(self) -> None:
         with mock.patch.object(asyncio, "open_connection", hang):
@@ -62,7 +65,8 @@ class TimeoutTests(unittest.IsolatedAsyncioTestCase):
             message = await self._expect_timeout(server.port)
         assert message == "timeout - projector did not respond in time"
 
-    async def test_deadline_covers_the_whole_command(self) -> None:
+    @staticmethod
+    async def test_deadline_covers_the_whole_command() -> None:
         """Phases that are each within the timeout, but together exceed it, still time out."""
         stage_delay_seconds = TIMEOUT_SECONDS * 0.7
 
@@ -77,7 +81,7 @@ class TimeoutTests(unittest.IsolatedAsyncioTestCase):
             await until_hung_up(reader, writer)
 
         async with raw_tcp_server(slow) as server:
-            with self.assertRaises(aiopjlink2.PJLinkNoConnectionError):
+            with pytest.raises(aiopjlink2.PJLinkNoConnectionError):
                 await make_client(server.port).power.get()
 
     @staticmethod

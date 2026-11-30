@@ -2,6 +2,8 @@ import asyncio
 import time
 import unittest
 
+import pytest
+
 import aiopjlink2
 from mock_projector import mock_client_server_noauth, raw_tcp_server, until_hung_up
 
@@ -24,11 +26,12 @@ class ConcurrencyTests(unittest.IsolatedAsyncioTestCase):
             assert power == aiopjlink2.Power.State.ON
             assert pjclass == aiopjlink2.PJClass.TWO
 
-    async def test_lock_released_after_error(self) -> None:
+    @staticmethod
+    async def test_lock_released_after_error() -> None:
         """A failed command does not block the commands that follow it."""
         async with mock_client_server_noauth() as (server, client):
             # First command fails (projector reports ERR3).
-            with self.assertRaises(aiopjlink2.PJLinkNotReadyError):
+            with pytest.raises(aiopjlink2.PJLinkNotReadyError):
                 async with server.when(b"%1POWR ?\r", respond_with=b"%1POWR=ERR3\r"):
                     await client.power.get()
 

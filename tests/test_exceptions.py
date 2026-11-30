@@ -1,6 +1,8 @@
 import unittest
 from collections.abc import Awaitable, Callable
 
+import pytest
+
 import aiopjlink2
 from aiopjlink2 import (
     PJLinkNotReadyError,
@@ -12,14 +14,15 @@ from mock_projector import mock_client_server_noauth
 class Err1MeaningTests(unittest.IsolatedAsyncioTestCase):
     """ERR1 is one exception class, but its message says what it means for the command that was sent."""
 
+    @staticmethod
     async def _err1(
-        self, command: bytes, respond: bytes, call: Callable[[aiopjlink2.PJLink], Awaitable[object]]
+        command: bytes, respond: bytes, call: Callable[[aiopjlink2.PJLink], Awaitable[object]]
     ) -> PJLinkNotSupportedError:
         async with mock_client_server_noauth() as (server, client):
-            with self.assertRaises(PJLinkNotSupportedError) as ctx:
+            with pytest.raises(PJLinkNotSupportedError) as ctx:
                 async with server.when(command, respond_with=respond):
                     await call(client)
-        return ctx.exception
+        return ctx.value
 
     async def test_specific_meanings(self) -> None:
         cases: list[tuple[bytes, bytes, Callable[[aiopjlink2.PJLink], Awaitable[object]], str, str]] = [
@@ -63,10 +66,10 @@ class OkToQueryTests(unittest.IsolatedAsyncioTestCase):
         for command, respond, call, name in cases:
             with self.subTest(command=command):
                 async with mock_client_server_noauth() as (server, client):
-                    with self.assertRaises(PJLinkNotReadyError) as ctx:
+                    with pytest.raises(PJLinkNotReadyError) as ctx:
                         async with server.when(command, respond_with=respond):
                             await call(client)
-                assert ctx.exception.command == name
+                assert ctx.value.command == name
 
     @staticmethod
     async def test_free_text_may_be_ok() -> None:

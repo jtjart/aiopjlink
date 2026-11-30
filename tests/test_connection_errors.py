@@ -6,6 +6,8 @@ import struct
 import unittest
 from unittest import mock
 
+import pytest
+
 import aiopjlink2
 from mock_projector import PJLinkServerProtocol, RawServer, client_for, mock_tcp_pjlink, raw_tcp_server, unused_port
 
@@ -18,10 +20,9 @@ def _reset(writer: asyncio.StreamWriter) -> None:
 
 
 class ConnectionErrorTests(unittest.IsolatedAsyncioTestCase):
+    @staticmethod
     async def _assert_connection_error(
-        self,
-        expected: type[aiopjlink2.PJLinkConnectionError],
-        server: RawServer | PJLinkServerProtocol | None = None,
+        expected: type[aiopjlink2.PJLinkConnectionError], server: RawServer | PJLinkServerProtocol | None = None
     ) -> aiopjlink2.PJLinkConnectionError:
         """Run a command on `server` (default: nothing listens) and check it fails with `expected`,
         which is also a `PJLinkConnectionError`.
@@ -29,10 +30,10 @@ class ConnectionErrorTests(unittest.IsolatedAsyncioTestCase):
         client = (
             client_for(unused_port(), timeout_seconds=0.5) if server is None else server.client(timeout_seconds=0.5)
         )
-        with self.assertRaises(aiopjlink2.PJLinkConnectionError) as ctx:
+        with pytest.raises(aiopjlink2.PJLinkConnectionError) as ctx:
             await client.power.get()
-        assert isinstance(ctx.exception, expected)
-        return ctx.exception
+        assert isinstance(ctx.value, expected)
+        return ctx.value
 
     async def test_connect_refused(self) -> None:
         """Nothing listens on the port."""
@@ -104,12 +105,13 @@ class ConnectionErrorTests(unittest.IsolatedAsyncioTestCase):
         async with raw_tcp_server(reset) as server:
             await self._assert_connection_error(aiopjlink2.PJLinkConnectionClosedError, server)
 
-    async def test_bad_data_is_not_a_connection_error(self) -> None:
+    @staticmethod
+    async def test_bad_data_is_not_a_connection_error() -> None:
         """A projector that talks nonsense is reachable: that is a `PJLinkProtocolError`."""
         async with mock_tcp_pjlink() as server:
             server.open_and_send(b"PJLINK 0\r")
             client = server.client(timeout_seconds=0.5)
             async with server.when(b"%1POWR ?\r", respond_with=b"%\r"):
-                with self.assertRaises(aiopjlink2.PJLinkProtocolError) as ctx:
+                with pytest.raises(aiopjlink2.PJLinkProtocolError) as ctx:
                     await client.power.get()
-        assert not isinstance(ctx.exception, aiopjlink2.PJLinkConnectionError)
+        assert not isinstance(ctx.value, aiopjlink2.PJLinkConnectionError)

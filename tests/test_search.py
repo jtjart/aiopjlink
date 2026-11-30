@@ -18,6 +18,8 @@ from collections.abc import AsyncGenerator
 from typing import Any, cast
 from unittest import mock
 
+import pytest
+
 import aiopjlink2
 from aiopjlink2._protocol import SEARCH_REQUEST, parse_search_response
 from aiopjlink2._search import _MAX_SEARCH_RESULTS, _SearchProtocol
@@ -108,9 +110,9 @@ class WireFormatTests(unittest.TestCase):
         for data in ("", "\r", "garbage", "%2SRCH\r", "%1ACKN=00:11:22:33:44:55\r", "%2ACKN\r"):
             with self.subTest(data=data):
                 line = data.rstrip("\r\n")
-                with self.assertRaises(aiopjlink2.PJLinkProtocolError) as err:
+                with pytest.raises(aiopjlink2.PJLinkProtocolError) as err:
                     parse_search_response(data)
-                assert str(err.exception) == f"unexpected search response: {line}"
+                assert str(err.value) == f"unexpected search response: {line}"
 
     def test_not_a_mac_address(self) -> None:
         for mac in (
@@ -124,9 +126,9 @@ class WireFormatTests(unittest.TestCase):
             "001122334455",
         ):
             with self.subTest(mac=mac):
-                with self.assertRaises(aiopjlink2.PJLinkProtocolError) as err:
+                with pytest.raises(aiopjlink2.PJLinkProtocolError) as err:
                     parse_search_response(f"%2ACKN={mac}\r")
-                assert str(err.exception) == "unexpected MAC address in search response"
+                assert str(err.value) == "unexpected MAC address in search response"
 
 
 class SourceAddressTests(unittest.TestCase):
@@ -151,11 +153,12 @@ class SourceAddressTests(unittest.TestCase):
 
 
 class ResultTests(unittest.TestCase):
-    def test_result_is_a_value(self) -> None:
+    @staticmethod
+    def test_result_is_a_value() -> None:
         """Results compare and hash by content, so searches of several networks can be merged in a set."""
         assert aiopjlink2.SearchResult("1.2.3.4", MAC) == aiopjlink2.SearchResult("1.2.3.4", MAC)
         assert len({aiopjlink2.SearchResult("1.2.3.4", MAC), aiopjlink2.SearchResult("1.2.3.4", MAC)}) == 1
-        with self.assertRaises(dataclasses.FrozenInstanceError):
+        with pytest.raises(dataclasses.FrozenInstanceError):
             aiopjlink2.SearchResult("1.2.3.4", MAC).address = "5.6.7.8"  # type: ignore[misc]
 
     @staticmethod
@@ -328,13 +331,14 @@ class IterTests(unittest.IsolatedAsyncioTestCase):
             with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as sock:
                 sock.bind((LOCALHOST, port))
 
-    async def test_canceling_releases_the_port_at_once(self) -> None:
+    @staticmethod
+    async def test_canceling_releases_the_port_at_once() -> None:
         port = unused_udp_port()
         async with udp_projector() as server:
             task = asyncio.create_task(search_all(**search_arguments(server, duration_seconds=5, local_port=port)))
             await asyncio.wait_for(server.request_received.wait(), timeout=5)
             task.cancel()
-            with self.assertRaises(asyncio.CancelledError):
+            with pytest.raises(asyncio.CancelledError):
                 await task
             with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as sock:
                 sock.bind((LOCALHOST, port))
@@ -358,32 +362,35 @@ class IterTests(unittest.IsolatedAsyncioTestCase):
 class SearchErrorTests(unittest.IsolatedAsyncioTestCase):
     """What goes wrong on this machine is a `PJLinkNoConnectionError`; a wrong argument is a `ValueError`."""
 
-    async def test_local_port_in_use(self) -> None:
+    @staticmethod
+    async def test_local_port_in_use() -> None:
         """Two searches cannot share a local port: the second one says so."""
         with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as blocker:
             blocker.bind((LOCALHOST, 0))
             port = blocker.getsockname()[1]
             async with udp_projector() as server:
-                with self.assertRaises(aiopjlink2.PJLinkNoConnectionError) as err:
+                with pytest.raises(aiopjlink2.PJLinkNoConnectionError) as err:
                     await search_all(**search_arguments(server, local_port=port))
-        assert str(err.exception).startswith("search failed - "), str(err.exception)
-        assert isinstance(err.exception, aiopjlink2.PJLinkConnectionError)
+        assert str(err.value).startswith("search failed - "), str(err.value)
+        assert isinstance(err.value, aiopjlink2.PJLinkConnectionError)
 
-    async def test_local_address_not_on_this_machine(self) -> None:
+    @staticmethod
+    async def test_local_address_not_on_this_machine() -> None:
         async with udp_projector() as server:
-            with self.assertRaises(aiopjlink2.PJLinkNoConnectionError):
+            with pytest.raises(aiopjlink2.PJLinkNoConnectionError):
                 await search_all(**search_arguments(server, local_address="192.0.2.1"))
 
-    async def test_nothing_can_be_sent(self) -> None:
+    @staticmethod
+    async def test_nothing_can_be_sent() -> None:
         """No network: reported at once, not after `duration_seconds`."""
         unreachable = OSError(errno.ENETUNREACH, "Network is unreachable")
         async with udp_projector() as server:
             with mock.patch.object(socket.socket, "sendto", side_effect=unreachable):
                 start = time.monotonic()
-                with self.assertRaises(aiopjlink2.PJLinkNoConnectionError) as err:
+                with pytest.raises(aiopjlink2.PJLinkNoConnectionError) as err:
                     await search_all(**search_arguments(server, duration_seconds=5))
         assert time.monotonic() - start < 1
-        assert "Network is unreachable" in str(err.exception)
+        assert "Network is unreachable" in str(err.value)
 
     @staticmethod
     async def test_one_address_that_cannot_be_sent_to() -> None:
@@ -401,23 +408,25 @@ class SearchErrorTests(unittest.IsolatedAsyncioTestCase):
                 results = await search_all(**search_arguments(server, broadcast_address=[unreachable, LOCALHOST]))
         assert len(results) == 1
 
-    async def test_no_socket_can_be_made(self) -> None:
+    @staticmethod
+    async def test_no_socket_can_be_made() -> None:
         """E.g. a machine without IPv6: the search cannot start, and says so like any other failure of the network."""
         async with udp_projector() as server:
             with (
                 mock.patch.object(socket, "socket", side_effect=OSError(errno.EAFNOSUPPORT, "not supported")),
-                self.assertRaises(aiopjlink2.PJLinkNoConnectionError) as err,
+                pytest.raises(aiopjlink2.PJLinkNoConnectionError) as err,
             ):
                 await search_all(**search_arguments(server))
-        assert str(err.exception) == f"search failed - [Errno {errno.EAFNOSUPPORT}] not supported"
+        assert str(err.value) == f"search failed - [Errno {errno.EAFNOSUPPORT}] not supported"
 
-    async def test_socket_is_not_leaked_when_the_loop_cannot_take_it(self) -> None:
+    @staticmethod
+    async def test_socket_is_not_leaked_when_the_loop_cannot_take_it() -> None:
         """The port was bound already: whatever goes wrong next, it is given back."""
         port = unused_udp_port()
         async with udp_projector() as server:
             with (
                 mock.patch.object(asyncio.BaseEventLoop, "create_datagram_endpoint", side_effect=RuntimeError("x")),
-                self.assertRaises(RuntimeError),
+                pytest.raises(RuntimeError),
             ):
                 await search_all(**search_arguments(server, local_port=port))
             with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as sock:
@@ -449,6 +458,6 @@ class SearchErrorTests(unittest.IsolatedAsyncioTestCase):
         }
         async with udp_projector(ACKN) as server:
             for name, overrides in cases.items():
-                with self.subTest(name), self.assertRaises(ValueError):
+                with self.subTest(name), pytest.raises(ValueError):
                     await search_all(**search_arguments(server, **overrides))
         assert server.requests == []

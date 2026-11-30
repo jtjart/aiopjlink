@@ -14,6 +14,8 @@ from collections.abc import AsyncGenerator
 from typing import Any
 from unittest import mock
 
+import pytest
+
 import aiopjlink2
 from aiopjlink2 import (
     ErrorsChanged,
@@ -105,17 +107,19 @@ class WireFormatTests(unittest.TestCase):
             with self.subTest(data=data):
                 assert split_notification(data) == ("POWR", "1")
 
-    def test_empty_parameter(self) -> None:
-        self.assertRaises(aiopjlink2.PJLinkProtocolError, split_notification, "%2POWR=\r")
+    @staticmethod
+    def test_empty_parameter() -> None:
+        with pytest.raises(aiopjlink2.PJLinkProtocolError):
+            split_notification("%2POWR=\r")
 
     def test_not_a_notification(self) -> None:
         # The search start instruction and a Class 1 line are not notifications either.
         for data in ("", "\r", "garbage", "%2SRCH\r", "%1POWR=1\r", "%2POWR 1\r", "%2POW=1\r", "2POWR=1\r"):
             with self.subTest(data=data):
                 line = data.rstrip("\r\n")
-                with self.assertRaises(aiopjlink2.PJLinkProtocolError) as err:
+                with pytest.raises(aiopjlink2.PJLinkProtocolError) as err:
                     split_notification(data)
-                assert str(err.exception) == f"unexpected status notification: {line}"
+                assert str(err.value) == f"unexpected status notification: {line}"
 
     def test_mac_address(self) -> None:
         assert parse_mac_address("AA:BB:CC:DD:EE:FF") == "aa:bb:cc:dd:ee:ff"
@@ -163,7 +167,7 @@ class ParseEventTests(unittest.TestCase):
     def test_invalid_protocol(self) -> None:
         """Not what a projector would send: `PJLinkProtocolError`."""
         for data in ("%2LKUP=nonsense\r", "%2LKUP=\r", "%2LKUP=00:11:22:33:44\r", "%2ACKN=" + MAC + "\r", "%2XXXX=1\r"):
-            with self.subTest(data=data), self.assertRaises(aiopjlink2.PJLinkProtocolError):
+            with self.subTest(data=data), pytest.raises(aiopjlink2.PJLinkProtocolError):
                 parse_event(data)
 
     def test_invalid_value(self) -> None:
@@ -182,14 +186,15 @@ class ParseEventTests(unittest.TestCase):
         }
         for data, message in cases.items():
             with self.subTest(data=data):
-                with self.assertRaises(aiopjlink2.PJLinkUnexpectedValueError) as err:
+                with pytest.raises(aiopjlink2.PJLinkUnexpectedValueError) as err:
                     parse_event(data)
-                assert str(err.exception) == message
+                assert str(err.value) == message
 
-    def test_events_are_values(self) -> None:
+    @staticmethod
+    def test_events_are_values() -> None:
         assert PowerChanged(powered_on=True) == PowerChanged(powered_on=True)
         assert PowerChanged(powered_on=True) != PowerChanged(powered_on=False)
-        with self.assertRaises(dataclasses.FrozenInstanceError):
+        with pytest.raises(dataclasses.FrozenInstanceError):
             LinkUp(MAC).mac_address = "aa:bb:cc:dd:ee:ff"  # type: ignore[misc]
 
     @staticmethod
@@ -331,7 +336,8 @@ class ReleaseTests(unittest.IsolatedAsyncioTestCase):
         with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as sock:
             sock.bind((LOCALHOST, port))
 
-    async def test_canceling_releases_the_port_at_once(self) -> None:
+    @staticmethod
+    async def test_canceling_releases_the_port_at_once() -> None:
         port = unused_udp_port()
 
         async def listen_forever() -> None:
@@ -341,7 +347,7 @@ class ReleaseTests(unittest.IsolatedAsyncioTestCase):
         task = asyncio.create_task(listen_forever())
         await wait_until_bound(port)
         task.cancel()
-        with self.assertRaises(asyncio.CancelledError):
+        with pytest.raises(asyncio.CancelledError):
             async with asyncio.timeout(MAX_WAIT_SECONDS):
                 await task
         with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as sock:
@@ -355,12 +361,13 @@ class ReleaseTests(unittest.IsolatedAsyncioTestCase):
             found = await listen_and_send(port, b"%2POWR=1\r", count=1)
             assert len(found) == 1
 
-    async def test_socket_is_not_leaked_when_the_loop_cannot_take_it(self) -> None:
+    @staticmethod
+    async def test_socket_is_not_leaked_when_the_loop_cannot_take_it() -> None:
         """The port was bound already: whatever goes wrong next, it is given back."""
         port = unused_udp_port()
         with (
             mock.patch.object(asyncio.BaseEventLoop, "create_datagram_endpoint", side_effect=RuntimeError("x")),
-            self.assertRaises(RuntimeError),
+            pytest.raises(RuntimeError),
         ):
             await start_listening(**listener_arguments(port))
         with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as sock:
@@ -370,33 +377,36 @@ class ReleaseTests(unittest.IsolatedAsyncioTestCase):
 class ListenErrorTests(unittest.IsolatedAsyncioTestCase):
     """What goes wrong on this machine is a `PJLinkNoConnectionError`; a wrong argument is a `ValueError`."""
 
-    async def test_local_port_in_use(self) -> None:
+    @staticmethod
+    async def test_local_port_in_use() -> None:
         with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as blocker:
             blocker.bind((LOCALHOST, 0))
             port = blocker.getsockname()[1]
-            with self.assertRaises(aiopjlink2.PJLinkNoConnectionError) as err:
+            with pytest.raises(aiopjlink2.PJLinkNoConnectionError) as err:
                 await start_listening(**listener_arguments(port))
-        assert str(err.exception).startswith("listening for notifications failed - "), str(err.exception)
-        assert isinstance(err.exception, aiopjlink2.PJLinkConnectionError)
+        assert str(err.value).startswith("listening for notifications failed - "), str(err.value)
+        assert isinstance(err.value, aiopjlink2.PJLinkConnectionError)
 
-    async def test_only_one_listener_per_port(self) -> None:
+    @staticmethod
+    async def test_only_one_listener_per_port() -> None:
         port = unused_udp_port()
         async with contextlib.aclosing(listen_notifications(**listener_arguments(port))) as first:
             pending = asyncio.ensure_future(take_notifications(first, 1))
             await asyncio.sleep(0)
-            with self.assertRaises(aiopjlink2.PJLinkNoConnectionError):
+            with pytest.raises(aiopjlink2.PJLinkNoConnectionError):
                 await start_listening(**listener_arguments(port))
             pending.cancel()
             with contextlib.suppress(asyncio.CancelledError):
                 await pending
 
-    async def test_search_cannot_share_the_port(self) -> None:
+    @staticmethod
+    async def test_search_cannot_share_the_port() -> None:
         """Both protocols use port 4352 by default, so a search needs another local port while listening."""
         port = unused_udp_port()
         async with contextlib.aclosing(listen_notifications(**listener_arguments(port))) as found:
             pending = asyncio.ensure_future(take_notifications(found, 1))
             await asyncio.sleep(0)
-            with self.assertRaises(aiopjlink2.PJLinkNoConnectionError):
+            with pytest.raises(aiopjlink2.PJLinkNoConnectionError):
                 await search_all(
                     duration_seconds=0.1, broadcast_address=LOCALHOST, local_address=LOCALHOST, local_port=port
                 )
@@ -404,19 +414,21 @@ class ListenErrorTests(unittest.IsolatedAsyncioTestCase):
             with contextlib.suppress(asyncio.CancelledError):
                 await pending
 
-    async def test_local_address_not_on_this_machine(self) -> None:
-        with self.assertRaises(aiopjlink2.PJLinkNoConnectionError):
+    @staticmethod
+    async def test_local_address_not_on_this_machine() -> None:
+        with pytest.raises(aiopjlink2.PJLinkNoConnectionError):
             await start_listening(local_address="192.0.2.1", local_port=unused_udp_port())
 
-    async def test_no_socket_can_be_made(self) -> None:
+    @staticmethod
+    async def test_no_socket_can_be_made() -> None:
         """E.g. a machine without IPv6: the listener cannot start, and says so like any other failure."""
         port = unused_udp_port()
         with (
             mock.patch.object(socket, "socket", side_effect=OSError(errno.EAFNOSUPPORT, "not supported")),
-            self.assertRaises(aiopjlink2.PJLinkNoConnectionError) as err,
+            pytest.raises(aiopjlink2.PJLinkNoConnectionError) as err,
         ):
             await start_listening(**listener_arguments(port))
-        assert str(err.exception) == f"listening for notifications failed - [Errno {errno.EAFNOSUPPORT}] not supported"
+        assert str(err.value) == f"listening for notifications failed - [Errno {errno.EAFNOSUPPORT}] not supported"
 
     @staticmethod
     async def test_undeliverable_datagram_is_no_error() -> None:
@@ -433,12 +445,12 @@ class ListenErrorTests(unittest.IsolatedAsyncioTestCase):
         loopback = [(socket.AF_INET, socket.SOCK_DGRAM, 17, "", (LOCALHOST, 4352))]
         with mock.patch.object(socket, "getaddrinfo", return_value=loopback):
             for argument in ("local_address", "broadcast_address"):
-                with self.subTest(argument), self.assertRaises(ValueError) as err:
+                with self.subTest(argument), pytest.raises(ValueError) as err:
                     if argument == "local_address":
                         await start_listening(local_address="", local_port=unused_udp_port())
                     else:
                         await search_all(broadcast_address="", duration_seconds=0.1, local_port=0)
-                assert "is not a usable IP address" in str(err.exception)
+                assert "is not a usable IP address" in str(err.value)
 
     async def test_invalid_arguments(self) -> None:
         """Rejected before anything is bound."""
@@ -451,5 +463,5 @@ class ListenErrorTests(unittest.IsolatedAsyncioTestCase):
             "address is empty": {"local_address": ""},
         }
         for name, overrides in cases.items():
-            with self.subTest(name), self.assertRaises(ValueError):
+            with self.subTest(name), pytest.raises(ValueError):
                 await start_listening(**listener_arguments(unused_udp_port(), **overrides))

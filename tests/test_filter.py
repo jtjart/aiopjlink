@@ -1,5 +1,7 @@
 import unittest
 
+import pytest
+
 import aiopjlink2
 from mock_projector import mock_client_server_noauth
 
@@ -7,7 +9,8 @@ from mock_projector import mock_client_server_noauth
 class FilterGroup(unittest.IsolatedAsyncioTestCase):
     """PJLink filter reports correctly."""
 
-    async def test_hours(self) -> None:
+    @staticmethod
+    async def test_hours() -> None:
         """Get the correct filter hours."""
         async with mock_client_server_noauth() as (server, client):
             # Valid filter.
@@ -16,16 +19,16 @@ class FilterGroup(unittest.IsolatedAsyncioTestCase):
                 assert hours == 100
 
             # No filter handled correctly.
-            with self.assertRaises(aiopjlink2.PJLinkNotSupportedError) as err:
+            with pytest.raises(aiopjlink2.PJLinkNotSupportedError) as err:
                 async with server.when(b"%2FILT ?\r", respond_with=b"%2FILT=ERR1\r"):
                     hours = await client.filter.hours()
-            assert str(err.exception) == "no filter"
+            assert str(err.value) == "no filter"
 
             # Unparsable usage time.
-            with self.assertRaises(aiopjlink2.PJLinkUnexpectedValueError) as err_unexpected_response_parameter:
+            with pytest.raises(aiopjlink2.PJLinkUnexpectedValueError) as err_unexpected_response_parameter:
                 async with server.when(b"%2FILT ?\r", respond_with=b"%2FILT=abc\r"):
                     hours = await client.filter.hours()
-            assert str(err_unexpected_response_parameter.exception) == "filter usage not parsable"
+            assert str(err_unexpected_response_parameter.value) == "filter usage not parsable"
 
     @staticmethod
     async def test_replacement_model() -> None:
