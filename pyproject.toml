@@ -90,14 +90,15 @@ select = [
     "TD",    # flake8-todos
     "PGH",   # pygrep-hooks
     "DOC",   # pydoclint
+    "PT",    # flake8-pytest-style
 ]
 preview = true
 # explicit-preview-rules = true
 
 ignore = [
     "raise-vanilla-args",
-    "docstring-extraneous-exception",  # Public methods document exceptions raised by callees, which is part of their contract.
-    "undocumented-param",  # Args documents only non-obvious parameters by convention.
+    "docstring-extraneous-exception", # Public methods document exceptions raised by callees, which is part of their contract.
+    "undocumented-param",             # Args documents only non-obvious parameters by convention.
 ]
 
 per-file-ignores = { "tests/**" = [
@@ -107,6 +108,7 @@ per-file-ignores = { "tests/**" = [
     "D",
     "DOC",
     "import-private-name",
+    "magic-value-comparison",
 ] }
 
 [tool.ruff.lint.pydocstyle]

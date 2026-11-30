@@ -1,6 +1,8 @@
 import unittest
 from collections.abc import Awaitable, Callable
 
+import pytest
+
 import aiopjlink2
 from aiopjlink2 import (
     PJLinkNotReadyError,
@@ -12,14 +14,15 @@ from mock_projector import mock_client_server_noauth
 class Err1MeaningTests(unittest.IsolatedAsyncioTestCase):
     """ERR1 is one exception class, but its message says what it means for the command that was sent."""
 
+    @staticmethod
     async def _err1(
-        self, command: bytes, respond: bytes, call: Callable[[aiopjlink2.PJLink], Awaitable[object]]
+        command: bytes, respond: bytes, call: Callable[[aiopjlink2.PJLink], Awaitable[object]]
     ) -> PJLinkNotSupportedError:
         async with mock_client_server_noauth() as (server, client):
-            with self.assertRaises(PJLinkNotSupportedError) as ctx:
+            with pytest.raises(PJLinkNotSupportedError) as ctx:
                 async with server.when(command, respond_with=respond):
                     await call(client)
-        return ctx.exception
+        return ctx.value
 
     async def test_specific_meanings(self) -> None:
         cases: list[tuple[bytes, bytes, Callable[[aiopjlink2.PJLink], Awaitable[object]], str, str]] = [
@@ -34,13 +37,13 @@ class Err1MeaningTests(unittest.IsolatedAsyncioTestCase):
         for command, respond, call, message, name in cases:
             with self.subTest(command=command):
                 err = await self._err1(command, respond, call)
-                self.assertEqual(str(err), message)
-                self.assertEqual(err.command, name)
+                assert str(err) == message
+                assert err.command == name
 
     async def test_other_commands_keep_the_generic_meaning(self) -> None:
         err = await self._err1(b"%1POWR 1\r", b"%1POWR=ERR1\r", lambda c: c.power.turn_on())
-        self.assertEqual(str(err), "unsupported command")
-        self.assertEqual(err.command, "POWR")
+        assert str(err) == "unsupported command"
+        assert err.command == "POWR"
 
 
 class OkToQueryTests(unittest.IsolatedAsyncioTestCase):
@@ -63,22 +66,24 @@ class OkToQueryTests(unittest.IsolatedAsyncioTestCase):
         for command, respond, call, name in cases:
             with self.subTest(command=command):
                 async with mock_client_server_noauth() as (server, client):
-                    with self.assertRaises(PJLinkNotReadyError) as ctx:
+                    with pytest.raises(PJLinkNotReadyError) as ctx:
                         async with server.when(command, respond_with=respond):
                             await call(client)
-                self.assertEqual(ctx.exception.command, name)
+                assert ctx.value.command == name
 
-    async def test_free_text_may_be_ok(self) -> None:
+    @staticmethod
+    async def test_free_text_may_be_ok() -> None:
         """`OK` is a legitimate name, so text queries return it as it is."""
         async with mock_client_server_noauth() as (server, client):
             async with server.when(b"%1NAME ?\r", respond_with=b"%1NAME=OK\r"):
-                self.assertEqual(await client.info.projector_name(), "OK")
+                assert await client.info.projector_name() == "OK"
             async with server.when(b"%2SVER ?\r", respond_with=b"%2SVER=OK\r"):
-                self.assertEqual(await client.info.software_version(), "OK")
+                assert await client.info.software_version() == "OK"
 
-    async def test_mute_not_muted_variants(self) -> None:
+    @staticmethod
+    async def test_mute_not_muted_variants() -> None:
         """`10` and `20` are read as "not muted", like pypjlink did."""
         async with mock_client_server_noauth() as (server, client):
             for response in (b"%1AVMT=10\r", b"%1AVMT=20\r"):
                 async with server.when(b"%1AVMT ?\r", respond_with=response):
-                    self.assertEqual(await client.mute.status(), (False, False))
+                    assert await client.mute.status() == (False, False)
