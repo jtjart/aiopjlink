@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Home Assistant Integration Issue
+    url: https://github.com/home-assistant/core/issues/new?template=bug_report.yml&integration_link=https://www.home-assistant.io/integrations/pjlink/
+    about: Report a bug with the PJLink integration in Home Assistant (entities, configuration, setup, or Core behavior).
+  - name: Home Assistant Feature Request or Help
+    url: https://community.home-assistant.io/
+    about: Ask configuration questions or discuss feature ideas for the Home Assistant PJLink integration on the community forum.
