@@ -445,7 +445,7 @@ class ListenErrorTests(unittest.IsolatedAsyncioTestCase):
         loopback = [(socket.AF_INET, socket.SOCK_DGRAM, 17, "", (LOCALHOST, 4352))]
         with mock.patch.object(socket, "getaddrinfo", return_value=loopback):
             for argument in ("local_address", "broadcast_address"):
-                with self.subTest(argument), pytest.raises(ValueError) as err:
+                with self.subTest(argument), pytest.raises(ValueError, match="is not a usable IP address") as err:
                     if argument == "local_address":
                         await start_listening(local_address="", local_port=unused_udp_port())
                     else:
@@ -463,5 +463,5 @@ class ListenErrorTests(unittest.IsolatedAsyncioTestCase):
             "address is empty": {"local_address": ""},
         }
         for name, overrides in cases.items():
-            with self.subTest(name), pytest.raises(ValueError):
+            with self.subTest(name), pytest.raises(ValueError):  # ruff: ignore[pytest-raises-too-broad]
                 await start_listening(**listener_arguments(unused_udp_port(), **overrides))

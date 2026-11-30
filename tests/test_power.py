@@ -96,7 +96,7 @@ class PowerGroup(unittest.IsolatedAsyncioTestCase):
             assert str(err_unexpected_response_parameter.value) == "expected OK response"
 
             # Only `ON` and `OFF` can be set.
-            with pytest.raises(ValueError) as err_value_error:
+            with pytest.raises(ValueError, match=r"expected Power\.State\.ON or Power\.State\.OFF") as err_value_error:
                 async with server.when(b"%1POWR 0\r", respond_with=b"%1POWR=OK\r"):
                     await client.power.set(aiopjlink2.Power.State.COOLING)
             assert str(err_value_error.value) == "expected Power.State.ON or Power.State.OFF"

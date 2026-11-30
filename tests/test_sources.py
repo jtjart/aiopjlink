@@ -131,7 +131,7 @@ class SourcesGroup(unittest.IsolatedAsyncioTestCase):
 
             # Reject invalid indexes (before hitting the server).
             for bad_index in ("11", 0, 36):
-                with pytest.raises(ValueError):
+                with pytest.raises(ValueError, match="index"):
                     await client.sources.get_source_name(aiopjlink2.Sources.Mode.DIGITAL, bad_index)
 
             async with (
@@ -176,9 +176,9 @@ class SourcesGroup(unittest.IsolatedAsyncioTestCase):
                 await client.sources.set(mode, 11, pjclass=aiopjlink2.PJClass.TWO)
 
             # Invalid indexes are rejected before anything is sent.
-            with pytest.raises(ValueError):
+            with pytest.raises(ValueError, match="index"):
                 await client.sources.set(mode, "11")
-            with pytest.raises(ValueError):
+            with pytest.raises(ValueError, match="index"):
                 await client.sources.set(mode, 0)
 
     @staticmethod

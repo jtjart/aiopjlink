@@ -458,6 +458,6 @@ class SearchErrorTests(unittest.IsolatedAsyncioTestCase):
         }
         async with udp_projector(ACKN) as server:
             for name, overrides in cases.items():
-                with self.subTest(name), pytest.raises(ValueError):
+                with self.subTest(name), pytest.raises(ValueError):  # ruff: ignore[pytest-raises-too-broad]
                     await search_all(**search_arguments(server, **overrides))
         assert server.requests == []

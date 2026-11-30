@@ -99,7 +99,6 @@ ignore = [
     "raise-vanilla-args",
     "docstring-extraneous-exception",         # Public methods document exceptions raised by callees, which is part of their contract.
     "undocumented-param",                     # Args documents only non-obvious parameters by convention.
-    "pytest-raises-too-broad",                # (PT011)
     "pytest-raises-with-multiple-statements", # (PT012)
 ]
 

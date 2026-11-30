@@ -231,7 +231,7 @@ class PersistentTests(unittest.IsolatedAsyncioTestCase):
     @staticmethod
     async def test_idle_timeout_must_be_positive() -> None:
         for bad in (0, -1):
-            with pytest.raises(ValueError):
+            with pytest.raises(ValueError, match="idle_timeout_seconds must be positive"):
                 aiopjlink2.PJLink(address="127.0.0.1", idle_timeout_seconds=bad)
 
     @staticmethod
