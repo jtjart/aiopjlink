@@ -1,0 +1,65 @@
+name: Library Bug Report
+description: Report a bug in the standalone aiopjlink2 Python library
+title: "[Bug]: "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting a bug in **aiopjlink2**!
+        If your issue happens inside Home Assistant (e.g. UI config flow, entities, or integration setup), please use the **Home Assistant Integration Issue** link on the previous screen instead.
+
+  - type: textarea
+    id: description
+    attributes:
+      label: Problem Description
+      description: A clear and concise description of what happened vs. what you expected.
+    validations:
+      required: true
+
+  - type: textarea
+    id: reproduction
+    attributes:
+      label: Minimal Reproduction
+      description: Standalone Python snippet using `aiopjlink2` that reproduces the issue.
+      placeholder: |
+        import asyncio
+        from aiopjlink2 import ...
+      render: python
+    validations:
+      required: true
+
+  - type: input
+    id: device
+    attributes:
+      label: Projector Manufacturer & Model
+      description: Which PJLink-compatible projector or display are you communicating with?
+      placeholder: "e.g., Epson EB-L730U, Christie D13WU-HS, Sony VPL-..."
+    validations:
+      required: true
+
+  - type: dropdown
+    id: pjlink_class
+    attributes:
+      label: PJLink Class
+      options:
+        - Class 1
+        - Class 2
+        - Unknown
+    validations:
+      required: true
+
+  - type: input
+    id: versions
+    attributes:
+      label: aiopjlink2 & Python Version
+      placeholder: "e.g., aiopjlink2 2.0.0, Python 3.14"
+    validations:
+      required: true
+
+  - type: textarea
+    id: logs
+    attributes:
+      label: Tracebacks / Raw PJLink Wire Logs
+      description: Paste any full Python traceback or debug logs showing the raw PJLink commands/responses (redact any password).
+      render: text

@@ -251,6 +251,11 @@ import logging
 logging.basicConfig(level=logging.DEBUG)
 ```
 
+## Issues & Support
+
+- **Home Assistant integration issues:** Please report bugs with the Home Assistant `pjlink` integration in the [Home Assistant Core issue tracker](https://github.com/home-assistant/core/issues/new?template=bug_report.yml&integration_link=https://www.home-assistant.io/integrations/pjlink/).
+- **Standalone library issues:** If you encounter a protocol bug, projector compatibility quirk, or issue directly in `aiopjlink2`, please open an issue in [this repository](https://github.com/jtjart/aiopjlink/issues).
+
 ## Development
 
 The easiest way to start is the [dev container](.devcontainer/devcontainer.json): open the repository in VS Code and choose "Reopen in Container". Python 3.14, [uv](https://docs.astral.sh/uv/), the dependencies and the pre-commit hooks are set up automatically.
