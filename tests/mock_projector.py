@@ -6,11 +6,14 @@ including erroneous behavior. See `PJLinkServerProtocol.when`.
 
 import asyncio
 import contextlib
+import logging
 import socket
 from collections.abc import AsyncGenerator, Awaitable, Callable
 from typing import Any, cast
 
 import aiopjlink2
+
+LOGGER = logging.getLogger(__name__)
 
 LOCALHOST = "127.0.0.1"
 
@@ -102,25 +105,25 @@ class PJLinkServerProtocol(asyncio.Protocol):
 
     def _write(self, data: bytes) -> None:
         if self.debug:
-            print("PJLinkServerProtocol SEND:", data)
+            LOGGER.debug("PJLinkServerProtocol SEND: %r", data)
         self.transport.write(data)
 
     def connection_made(self, transport: asyncio.BaseTransport) -> None:
         self.transport = cast(asyncio.Transport, transport)
         if self.debug:
             peer = self.transport.get_extra_info("peername")
-            print("PJLinkServerProtocol CONNECTION_MADE:", peer)
+            LOGGER.debug("PJLinkServerProtocol CONNECTION_MADE: %r", peer)
         if self._opening_message:
             self._write(self._opening_message)
 
     def connection_lost(self, exc: Exception | None) -> None:
         if self.debug:
             peer = self.transport.get_extra_info("peername")
-            print("PJLinkServerProtocol CONNECTION_LOST:", peer)
+            LOGGER.debug("PJLinkServerProtocol CONNECTION_LOST: %r", peer)
 
     def data_received(self, data: bytes) -> None:
         if self.debug:
-            print("PJLinkServerProtocol RECV:", data)
+            LOGGER.debug("PJLinkServerProtocol RECV: %r", data)
 
         self._receive_buffer += data
         if self._receive_buffer.endswith(b"\r"):
@@ -133,7 +136,11 @@ class PJLinkServerProtocol(asyncio.Protocol):
             # closed, which the client sees as a disconnection.
             if self._receive_buffer != expected.incoming:
                 if self.debug:
-                    print("PJLinkServerProtocol UNEXPECTED:", self._receive_buffer, "expected", expected.incoming)
+                    LOGGER.debug(
+                        "PJLinkServerProtocol UNEXPECTED: %r expected %r",
+                        self._receive_buffer,
+                        expected.incoming,
+                    )
                 expected.receive_buffer_contents = self._receive_buffer[:]
                 self.loop.call_soon_threadsafe(expected.received.set)
                 self._receive_buffer = b""
