@@ -97,6 +97,7 @@ select = [
     "TC",    # flake8-type-checking
     "EM",    # flake8-errmsg
     "TID",   # flake8-tidy-imports
+    "Q",     #flake8-quotes
 ]
 preview = true
 # explicit-preview-rules = true

@@ -33,7 +33,7 @@ def _parse_resolution(resolution_text: str) -> tuple[int, int]:
     return int(resolution_match[1]), int(resolution_match[2])
 
 
-_INDEX_CHARACTERS = '123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ'
+_INDEX_CHARACTERS = "123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ"
 """The input indexes of the protocol, in the order integers map onto them: 1 is "1", 10 is "A"."""
 
 
@@ -52,11 +52,11 @@ def _to_index_character(index: int | str) -> str:
     if isinstance(index, int):
         if 1 <= index <= len(_INDEX_CHARACTERS):
             return _INDEX_CHARACTERS[index - 1]
-        msg = f'index must be between 1 and {len(_INDEX_CHARACTERS)}'
+        msg = f"index must be between 1 and {len(_INDEX_CHARACTERS)}"
         raise ValueError(msg)
     if len(index) == 1 and index.isascii() and index.upper() in _INDEX_CHARACTERS:
         return index.upper()
-    msg = 'index must be a single character (1-9 for Class 1, and 1-9A-Z for Class 2)'
+    msg = "index must be a single character (1-9 for Class 1, and 1-9A-Z for Class 2)"
     raise ValueError(msg)
 
 
