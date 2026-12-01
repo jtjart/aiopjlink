@@ -2,9 +2,9 @@
 
 from collections.abc import Awaitable, Callable
 
-from .._protocol import PJCommand
-from ..enums import PJClass
-from ..exceptions import PJLinkNotReadyError, PJLinkNotSupportedError, PJLinkUnexpectedValueError
+from aiopjlink2._protocol import PJCommand
+from aiopjlink2.enums import PJClass
+from aiopjlink2.exceptions import PJLinkNotReadyError, PJLinkNotSupportedError, PJLinkUnexpectedValueError
 
 TransmitCommand = Callable[[PJCommand], Awaitable[str]]
 """Sends one command and returns the response parameter: what `PJLink` gives to the command groups."""

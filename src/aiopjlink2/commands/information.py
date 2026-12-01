@@ -1,7 +1,8 @@
 """Information queries (§4.10 NAME, §4.11 INF1, §4.12 INF2, §4.13 INFO, §4.14 CLSS, §4.15 SNUM, §4.16 SVER)."""
 
-from ..enums import PJClass
-from ..exceptions import PJLinkUnexpectedValueError
+from aiopjlink2.enums import PJClass
+from aiopjlink2.exceptions import PJLinkUnexpectedValueError
+
 from ._sender import CommandSender
 
 

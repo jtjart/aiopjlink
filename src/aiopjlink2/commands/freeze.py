@@ -1,7 +1,8 @@
 """Freeze the picture (§4.25 FREZ, §4.26 FREZ ?)."""
 
-from ..enums import PJClass
-from ..exceptions import PJLinkUnexpectedValueError
+from aiopjlink2.enums import PJClass
+from aiopjlink2.exceptions import PJLinkUnexpectedValueError
+
 from ._sender import CommandSender
 
 

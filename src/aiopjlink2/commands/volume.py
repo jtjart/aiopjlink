@@ -2,7 +2,8 @@
 
 from typing import Literal
 
-from ..enums import PJClass
+from aiopjlink2.enums import PJClass
+
 from ._sender import CommandSender
 
 _NOT_INSTALLED_MESSAGES = {"SVOL": "no speaker installed", "MVOL": "no microphone installed"}

@@ -96,6 +96,7 @@ select = [
     "T20",   # flake8-print
     "TC",    # flake8-type-checking
     "EM",    # flake8-errmsg
+    "TID",   # flake8-tidy-imports
 ]
 preview = true
 # explicit-preview-rules = true

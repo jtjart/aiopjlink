@@ -6,12 +6,9 @@ Commands: `INPT`, `INPT ?`, `INST ?`, `INNM ?`, `IRES ?` and `RRES ?`.
 import re
 from enum import Enum
 
-from ..enums import PJClass
-from ..exceptions import (
-    PJLinkInvalidParameterError,
-    PJLinkProjectorError,
-    PJLinkUnexpectedValueError,
-)
+from aiopjlink2.enums import PJClass
+from aiopjlink2.exceptions import PJLinkInvalidParameterError, PJLinkProjectorError, PJLinkUnexpectedValueError
+
 from ._sender import CommandSender
 
 _RESOLUTION_PATTERN = re.compile(r"([0-9]+)x([0-9]+)", re.IGNORECASE)

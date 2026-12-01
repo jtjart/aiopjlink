@@ -1,7 +1,8 @@
 """Audio and video mute (§4.5 AVMT, §4.6 AVMT ?)."""
 
-from ..enums import PJClass
-from ..exceptions import PJLinkUnexpectedValueError
+from aiopjlink2.enums import PJClass
+from aiopjlink2.exceptions import PJLinkUnexpectedValueError
+
 from ._sender import CommandSender
 
 
