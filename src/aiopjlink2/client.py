@@ -244,7 +244,7 @@ class PJLink:
             raise ValueError("timeout_seconds must be positive")
         if idle_timeout_seconds <= 0:
             raise ValueError(
-                "idle_timeout_seconds must be positive (use persistent=False for one connection per command)"
+                "idle_timeout_seconds must be positive (use persistent=False for one connection per command)",
             )
         self._address = address
         self._port = port
@@ -298,7 +298,10 @@ class PJLink:
         return self
 
     async def __aexit__(
-        self, exc_type: type[BaseException] | None, exc: BaseException | None, tb: TracebackType | None
+        self,
+        exc_type: type[BaseException] | None,
+        exc: BaseException | None,
+        tb: TracebackType | None,
     ) -> None:
         """Close the client when leaving an async context manager block."""
         await self.close()
@@ -374,7 +377,11 @@ class PJLink:
         return PJLinkNoConnectionError(session.phase.value)
 
     async def _send_until_answered(
-        self, command: PJCommand, deadline: asyncio.Timeout, *, sha256_only: bool
+        self,
+        command: PJCommand,
+        deadline: asyncio.Timeout,
+        *,
+        sha256_only: bool,
     ) -> tuple[_Session, str]:
         """Send the command and read the line that answers it: on the kept connection if there is one, else a new one.
 
@@ -484,7 +491,7 @@ class PJLink:
             if not session.digest_sent or self._password_accepted:
                 raise
             raise PJLinkAuthenticationError(
-                "projector closed the connection after the password was sent - the password is probably wrong"
+                "projector closed the connection after the password was sent - the password is probably wrong",
             ) from err
 
     @staticmethod
@@ -668,7 +675,9 @@ class PJLink:
             self._drop_session(session)
         elif self._persistent:
             self._idle_close_timer = asyncio.get_running_loop().call_later(
-                self._idle_timeout_seconds, self._close_idle_session, session
+                self._idle_timeout_seconds,
+                self._close_idle_session,
+                session,
             )
         else:
             self._session = None

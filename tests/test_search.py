@@ -57,7 +57,9 @@ class UdpProjector(asyncio.DatagramProtocol):
 
 @contextlib.asynccontextmanager
 async def udp_projector(
-    *replies: bytes, delay_seconds: float = 0.0, host: str = LOCALHOST
+    *replies: bytes,
+    delay_seconds: float = 0.0,
+    host: str = LOCALHOST,
 ) -> AsyncGenerator[UdpProjector, None]:
     """A mock projector on a free UDP port. `delay_seconds` is how long it waits before it answers."""
     protocol = UdpProjector(replies, delay_seconds)
@@ -324,7 +326,7 @@ class IterTests(unittest.IsolatedAsyncioTestCase):
         port = unused_udp_port()
         async with udp_projector(ACKN) as server:
             async with contextlib.aclosing(
-                aiopjlink2.search(**search_arguments(server, duration_seconds=5, local_port=port))
+                aiopjlink2.search(**search_arguments(server, duration_seconds=5, local_port=port)),
             ) as found:
                 async for _ in found:
                     break

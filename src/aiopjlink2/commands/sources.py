@@ -91,7 +91,9 @@ class Sources:
             ValueError: `index` is not a valid input index. Nothing is sent.
         """
         await self._sender.transmit_expecting_ok(
-            command="INPT", parameter=f"{mode.value}{_to_index_character(index)}", pjclass=pjclass
+            command="INPT",
+            parameter=f"{mode.value}{_to_index_character(index)}",
+            pjclass=pjclass,
         )
 
     async def get(self, pjclass: PJClass = PJClass.ONE) -> tuple[Mode, str]:

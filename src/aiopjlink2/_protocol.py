@@ -68,7 +68,9 @@ class PJCommand:
 
 
 def parse_response(
-    response_line: str, expect_command: str | None = None, expect_pjclass: PJClass = PJClass.ONE
+    response_line: str,
+    expect_command: str | None = None,
+    expect_pjclass: PJClass = PJClass.ONE,
 ) -> tuple[str, str]:
     """Split a response line into `(COMMAND, parameter)` (§2.2).
 

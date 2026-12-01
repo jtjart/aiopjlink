@@ -16,7 +16,9 @@ class Err1MeaningTests(unittest.IsolatedAsyncioTestCase):
 
     @staticmethod
     async def _err1(
-        command: bytes, respond: bytes, call: Callable[[aiopjlink2.PJLink], Awaitable[object]]
+        command: bytes,
+        respond: bytes,
+        call: Callable[[aiopjlink2.PJLink], Awaitable[object]],
     ) -> PJLinkNotSupportedError:
         async with mock_client_server_noauth() as (server, client):
             with pytest.raises(PJLinkNotSupportedError) as ctx:

@@ -150,7 +150,10 @@ class PJLinkServerProtocol(asyncio.Protocol):
 
     @contextlib.asynccontextmanager
     async def when(
-        self, incoming: bytes, respond_with: bytes, within_seconds: float = 1
+        self,
+        incoming: bytes,
+        respond_with: bytes,
+        within_seconds: float = 1,
     ) -> AsyncGenerator["ExpectedEvent", None]:
         """
         When the projector receives an incoming message, it should respond with
@@ -173,14 +176,14 @@ class PJLinkServerProtocol(asyncio.Protocol):
             if expected.receive_buffer_contents != expected.incoming:
                 raise UnexpectedClientMessageError(
                     f"projector expected {expected.incoming!r} from the client "
-                    f"but got {expected.receive_buffer_contents!r}"
+                    f"but got {expected.receive_buffer_contents!r}",
                 )
 
         except asyncio.exceptions.TimeoutError as err:
             # No complete message arrived from the client in time.
             if not expected.receive_buffer_contents:
                 raise NoClientMessageError(
-                    f"projector recieved no data from client (within={expected.timeout_seconds}s)"
+                    f"projector recieved no data from client (within={expected.timeout_seconds}s)",
                 ) from err
 
         except aiopjlink2.PJLinkConnectionClosedError:
@@ -188,7 +191,7 @@ class PJLinkServerProtocol(asyncio.Protocol):
             if expected.receive_buffer_contents != expected.incoming:
                 raise UnexpectedClientMessageError(
                     f"projector expected {expected.incoming!r} from the client "
-                    f"but got {expected.receive_buffer_contents!r}"
+                    f"but got {expected.receive_buffer_contents!r}",
                 ) from None
 
         except aiopjlink2.PJLinkAuthenticationError:
@@ -197,7 +200,7 @@ class PJLinkServerProtocol(asyncio.Protocol):
             if expected.receive_buffer_contents != expected.incoming:
                 raise UnexpectedClientMessageError(
                     f"projector expected {expected.incoming!r} from the client "
-                    f"but got {expected.receive_buffer_contents!r}"
+                    f"but got {expected.receive_buffer_contents!r}",
                 ) from None
             raise
 
@@ -220,7 +223,9 @@ class ExpectedEvent:
 
 @contextlib.asynccontextmanager
 async def mock_tcp_pjlink(
-    host: str = LOCALHOST, port: int = 0, password: str | None = None
+    host: str = LOCALHOST,
+    port: int = 0,
+    password: str | None = None,
 ) -> AsyncGenerator[PJLinkServerProtocol, None]:
     """A mock projector on a free port (`port=0`: the OS picks one, so tests do not collide with anything)."""
     loop = asyncio.get_running_loop()

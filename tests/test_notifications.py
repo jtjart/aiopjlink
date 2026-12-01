@@ -148,7 +148,7 @@ class ParseEventTests(unittest.TestCase):
                 aiopjlink2.Errors.Category.COVER: aiopjlink2.Errors.Level.OK,
                 aiopjlink2.Errors.Category.FILTER: aiopjlink2.Errors.Level.ERROR,
                 aiopjlink2.Errors.Category.OTHER: aiopjlink2.Errors.Level.OK,
-            }
+            },
         )
 
     @staticmethod
@@ -408,7 +408,10 @@ class ListenErrorTests(unittest.IsolatedAsyncioTestCase):
             await asyncio.sleep(0)
             with pytest.raises(aiopjlink2.PJLinkNoConnectionError):
                 await search_all(
-                    duration_seconds=0.1, broadcast_address=LOCALHOST, local_address=LOCALHOST, local_port=port
+                    duration_seconds=0.1,
+                    broadcast_address=LOCALHOST,
+                    local_address=LOCALHOST,
+                    local_port=port,
                 )
             pending.cancel()
             with contextlib.suppress(asyncio.CancelledError):

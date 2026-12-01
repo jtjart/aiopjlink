@@ -129,7 +129,9 @@ class PersistentTests(unittest.IsolatedAsyncioTestCase):
         digest = hashlib.md5(b"21d0e96eabc123").hexdigest().encode()
         async with raw_tcp_server(projector) as server:
             link = server.client(
-                password="abc123", timeout_seconds=TIMEOUT_SECONDS, authentication=aiopjlink2.PJAuth.MD5
+                password="abc123",
+                timeout_seconds=TIMEOUT_SECONDS,
+                authentication=aiopjlink2.PJAuth.MD5,
             )
             await link.power.get()
             await link.power.get()

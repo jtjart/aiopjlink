@@ -19,7 +19,10 @@ class Freeze:
         """Freeze or unfreeze the screen (§4.25)."""
         parameter = "1" if bool(frozen) else "0"
         await self._sender.transmit_expecting_ok(
-            "FREZ", parameter, PJClass.TWO, not_supported_message="freeze not supported"
+            "FREZ",
+            parameter,
+            PJClass.TWO,
+            not_supported_message="freeze not supported",
         )
 
     async def get(self) -> bool:
@@ -32,7 +35,9 @@ class Freeze:
             PJLinkUnexpectedValueError: The projector returned an unknown freeze state.
         """
         response_parameter = await self._sender.query_status(
-            "FREZ", PJClass.TWO, not_supported_message="freeze not supported"
+            "FREZ",
+            PJClass.TWO,
+            not_supported_message="freeze not supported",
         )
         if response_parameter == "0":
             return False

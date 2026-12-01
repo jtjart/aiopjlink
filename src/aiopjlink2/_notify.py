@@ -196,7 +196,7 @@ async def listen_notifications(
                 local_sockaddr,
                 enable_broadcast=False,
                 purpose="listening for notifications",
-            )
+            ),
         )
         while True:
             yield await pending_notifications.get()

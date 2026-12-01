@@ -78,7 +78,8 @@ class _SearchProtocol(asyncio.DatagramProtocol):
 
 
 def _resolve_targets(
-    broadcast_address: str | Sequence[str], port: int
+    broadcast_address: str | Sequence[str],
+    port: int,
 ) -> tuple[socket.AddressFamily, list[tuple[Any, ...]]]:
     """Resolve the search targets and their common address family.
 
@@ -214,7 +215,7 @@ async def search(
     stack = contextlib.AsyncExitStack()
     try:
         udp_socket = await stack.enter_async_context(
-            open_endpoint(_SearchProtocol(answers), family, local_sockaddr, enable_broadcast=True, purpose="search")
+            open_endpoint(_SearchProtocol(answers), family, local_sockaddr, enable_broadcast=True, purpose="search"),
         )
         _send_requests(udp_socket, targets)
         deadline = loop.time() + duration_seconds

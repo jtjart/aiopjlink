@@ -93,7 +93,9 @@ class ProtocolTests(unittest.IsolatedAsyncioTestCase):
 
         # Valid data.
         command, parameter = parse_response(
-            response_line="%1ABCD=5\r", expect_command="ABCD", expect_pjclass=PJClass.ONE
+            response_line="%1ABCD=5\r",
+            expect_command="ABCD",
+            expect_pjclass=PJClass.ONE,
         )
         assert command == "ABCD"
         assert parameter == "5"

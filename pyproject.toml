@@ -91,6 +91,8 @@ select = [
     "PGH",   # pygrep-hooks
     "DOC",   # pydoclint
     "PT",    # flake8-pytest-style
+    "S",     # flake8-bandit
+    "COM",   # flake8-commas
 ]
 preview = true
 # explicit-preview-rules = true
@@ -99,6 +101,8 @@ ignore = [
     "raise-vanilla-args",
     "docstring-extraneous-exception", # Public methods document exceptions raised by callees, which is part of their contract.
     "undocumented-param",             # Args documents only non-obvious parameters by convention.
+    "hashlib-insecure-hash-function", # PJLink is specified with those unsecure procedures
+    "hardcoded-bind-all-interfaces",
 ]
 
 per-file-ignores = { "tests/**" = [
@@ -109,6 +113,9 @@ per-file-ignores = { "tests/**" = [
     "DOC",
     "import-private-name",
     "magic-value-comparison",
+    "assert",
+    "hardcoded-password-func-arg",
+    "hardcoded-password-string",
 ] }
 
 [tool.ruff.lint.pydocstyle]

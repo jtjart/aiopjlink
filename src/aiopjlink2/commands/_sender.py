@@ -22,7 +22,12 @@ class CommandSender:
         self._transmit_command = transmit_command
 
     async def transmit(
-        self, command: str, parameter: str, pjclass: PJClass, *, not_supported_message: str | None = None
+        self,
+        command: str,
+        parameter: str,
+        pjclass: PJClass,
+        *,
+        not_supported_message: str | None = None,
     ) -> str:
         """Transmit a command and return the response parameter.
 
@@ -67,7 +72,12 @@ class CommandSender:
         return response_parameter
 
     async def transmit_expecting_ok(
-        self, command: str, parameter: str, pjclass: PJClass, *, not_supported_message: str | None = None
+        self,
+        command: str,
+        parameter: str,
+        pjclass: PJClass,
+        *,
+        not_supported_message: str | None = None,
     ) -> None:
         """Transmit a command and check the response is OK.
 
@@ -77,7 +87,10 @@ class CommandSender:
             PJLinkUnexpectedValueError: The projector did not answer OK.
         """
         response_parameter = await self.transmit(
-            command, parameter, pjclass, not_supported_message=not_supported_message
+            command,
+            parameter,
+            pjclass,
+            not_supported_message=not_supported_message,
         )
         if response_parameter.upper() != "OK":
             raise PJLinkUnexpectedValueError("expected OK response")
