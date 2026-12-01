@@ -80,9 +80,8 @@ class PJLinkServerProtocol(asyncio.Protocol):
     https://docs.python.org/3/library/asyncio-protocol.html
     """
 
-    def __init__(self, loop: asyncio.AbstractEventLoop, debug: bool = False) -> None:
+    def __init__(self, loop: asyncio.AbstractEventLoop) -> None:
         self.loop = loop
-        self.debug = debug
 
         # Sent as soon as a connection is established.
         self._opening_message: bytes | None = None
@@ -104,26 +103,20 @@ class PJLinkServerProtocol(asyncio.Protocol):
         return client_for(self.port, **options)
 
     def _write(self, data: bytes) -> None:
-        if self.debug:
-            LOGGER.debug("PJLinkServerProtocol SEND: %r", data)
+        LOGGER.debug("PJLinkServerProtocol SEND: %r", data)
         self.transport.write(data)
 
     def connection_made(self, transport: asyncio.BaseTransport) -> None:
         self.transport = cast("asyncio.Transport", transport)
-        if self.debug:
-            peer = self.transport.get_extra_info("peername")
-            LOGGER.debug("PJLinkServerProtocol CONNECTION_MADE: %r", peer)
+        LOGGER.debug("PJLinkServerProtocol CONNECTION_MADE: %r", self.transport.get_extra_info("peername"))
         if self._opening_message:
             self._write(self._opening_message)
 
     def connection_lost(self, exc: Exception | None) -> None:
-        if self.debug:
-            peer = self.transport.get_extra_info("peername")
-            LOGGER.debug("PJLinkServerProtocol CONNECTION_LOST: %r", peer)
+        LOGGER.debug("PJLinkServerProtocol CONNECTION_LOST: %r", self.transport.get_extra_info("peername"))
 
     def data_received(self, data: bytes) -> None:
-        if self.debug:
-            LOGGER.debug("PJLinkServerProtocol RECV: %r", data)
+        LOGGER.debug("PJLinkServerProtocol RECV: %r", data)
 
         self._receive_buffer += data
         if self._receive_buffer.endswith(b"\r"):
@@ -136,12 +129,7 @@ class PJLinkServerProtocol(asyncio.Protocol):
             # A message other than the expected one is recorded for `when` to report, and the connection is
             # closed, which the client sees as a disconnection.
             if self._receive_buffer != expected.incoming:
-                if self.debug:
-                    LOGGER.debug(
-                        "PJLinkServerProtocol UNEXPECTED: %r expected %r",
-                        self._receive_buffer,
-                        expected.incoming,
-                    )
+                LOGGER.debug("PJLinkServerProtocol UNEXPECTED: %r expected %r", self._receive_buffer, expected.incoming)
                 expected.receive_buffer_contents = self._receive_buffer[:]
                 self.loop.call_soon_threadsafe(expected.received.set)
                 self._receive_buffer = b""

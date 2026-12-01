@@ -98,6 +98,7 @@ select = [
     "EM",    # flake8-errmsg
     "TID",   # flake8-tidy-imports
     "Q",     #flake8-quotes
+    "FBT",   #flake8-boolean-trap
 ]
 preview = true
 # explicit-preview-rules = true

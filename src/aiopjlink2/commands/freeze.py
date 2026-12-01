@@ -16,9 +16,9 @@ class Freeze:
         """Initialize the freeze command handler."""
         self._sender = sender
 
-    async def set(self, frozen: bool) -> None:
+    async def set(self, *, freeze: bool) -> None:
         """Freeze or unfreeze the screen (§4.25)."""
-        parameter = "1" if bool(frozen) else "0"
+        parameter = "1" if freeze else "0"
         await self._sender.transmit_expecting_ok(
             "FREZ",
             parameter,

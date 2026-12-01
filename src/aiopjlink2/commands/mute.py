@@ -41,22 +41,22 @@ class Mute:
         msg = "unexpected mute response"
         raise PJLinkUnexpectedValueError(msg)
 
-    async def video(self, muted: bool) -> None:
+    async def video(self, *, mute: bool) -> None:
         """Set if the video track should be muted (True to mute, False to unmute)."""
-        parameter = "1" if muted else "0"
+        parameter = "1" if mute else "0"
         await self._sender.transmit_expecting_ok("AVMT", f"1{parameter}", pjclass=PJClass.ONE)
 
-    async def audio(self, muted: bool) -> None:
+    async def audio(self, *, mute: bool) -> None:
         """Set if the audio track should be muted (True to mute, False to unmute)."""
-        parameter = "1" if muted else "0"
+        parameter = "1" if mute else "0"
         await self._sender.transmit_expecting_ok("AVMT", f"2{parameter}", pjclass=PJClass.ONE)
 
-    async def both(self, muted: bool) -> None:
+    async def both(self, *, mute: bool) -> None:
         """Set if the AV tracks should be muted (True to mute, False to unmute)."""
-        parameter = "1" if muted else "0"
+        parameter = "1" if mute else "0"
         await self._sender.transmit_expecting_ok("AVMT", f"3{parameter}", pjclass=PJClass.ONE)
 
-    async def set(self, video: bool | None, audio: bool | None) -> None:
+    async def set(self, *, video: bool | None, audio: bool | None) -> None:
         """Enable or disable mute for each track (the call mirrors the output of `status`).
 
         Args:
@@ -66,11 +66,11 @@ class Mute:
         if video is None and audio is None:
             return
 
-        if None not in {video, audio} and bool(video) == bool(audio):
-            await self.both(bool(video))
+        if video is not None and audio is not None and bool(video) == bool(audio):
+            await self.both(mute=video)
             return
 
         if video is not None:
-            await self.video(video)
+            await self.video(mute=video)
         if audio is not None:
-            await self.audio(audio)
+            await self.audio(mute=audio)

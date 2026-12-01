@@ -91,7 +91,8 @@ async def open_endpoint(
         raise PJLinkNoConnectionError(msg) from err
 
     try:
-        udp_socket.setblocking(False)
+        blocking = False
+        udp_socket.setblocking(blocking)
         if enable_broadcast and family == socket.AF_INET:
             udp_socket.setsockopt(socket.SOL_SOCKET, socket.SO_BROADCAST, 1)
         udp_socket.bind(local_sockaddr)
