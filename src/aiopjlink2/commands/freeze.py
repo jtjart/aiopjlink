@@ -43,4 +43,5 @@ class Freeze:
             return False
         if response_parameter == "1":
             return True
-        raise PJLinkUnexpectedValueError("unexpected freeze state")
+        msg = "unexpected freeze state"
+        raise PJLinkUnexpectedValueError(msg)

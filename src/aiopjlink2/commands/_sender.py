@@ -68,7 +68,8 @@ class CommandSender:
         """
         response_parameter = await self.transmit(command, "?", pjclass, not_supported_message=not_supported_message)
         if response_parameter.upper() == "OK":
-            raise PJLinkNotReadyError("projector answered a status query with OK", command=command)
+            msg = "projector answered a status query with OK"
+            raise PJLinkNotReadyError(msg, command=command)
         return response_parameter
 
     async def transmit_expecting_ok(
@@ -93,4 +94,5 @@ class CommandSender:
             not_supported_message=not_supported_message,
         )
         if response_parameter.upper() != "OK":
-            raise PJLinkUnexpectedValueError("expected OK response")
+            msg = "expected OK response"
+            raise PJLinkUnexpectedValueError(msg)

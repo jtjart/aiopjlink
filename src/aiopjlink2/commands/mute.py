@@ -37,7 +37,8 @@ class Mute:
         # Not defined as a query response (§4.6), but some projectors report "not muted" like this
         if mute_code in {"10", "20"}:
             return False, False
-        raise PJLinkUnexpectedValueError("unexpected mute response")
+        msg = "unexpected mute response"
+        raise PJLinkUnexpectedValueError(msg)
 
     async def video(self, muted: bool) -> None:
         """Set if the video track should be muted (True to mute, False to unmute)."""

@@ -128,7 +128,8 @@ class PJLinkServerProtocol(asyncio.Protocol):
         self._receive_buffer += data
         if self._receive_buffer.endswith(b"\r"):
             if not len(self._expected_events):
-                raise NoExpectationsError("mock projector got a message before it was told to expect data")
+                msg = "mock projector got a message before it was told to expect data"
+                raise NoExpectationsError(msg)
 
             expected = self._expected_events.pop(0)
 
@@ -181,34 +182,36 @@ class PJLinkServerProtocol(asyncio.Protocol):
             # The projector hangs up on a message it did not expect. A client that reconnects after a
             # hang-up (see `aiopjlink2.client`) does not see an error, so check the message here as well.
             if expected.receive_buffer_contents != expected.incoming:
-                raise UnexpectedClientMessageError(
+                msg = (
                     f"projector expected {expected.incoming!r} from the client "
-                    f"but got {expected.receive_buffer_contents!r}",
+                    f"but got {expected.receive_buffer_contents!r}"
                 )
+                raise UnexpectedClientMessageError(msg)
 
         except asyncio.exceptions.TimeoutError as err:
             # No complete message arrived from the client in time.
             if not expected.receive_buffer_contents:
-                raise NoClientMessageError(
-                    f"projector recieved no data from client (within={expected.timeout_seconds}s)",
-                ) from err
+                msg = f"projector recieved no data from client (within={expected.timeout_seconds}s)"
+                raise NoClientMessageError(msg) from err
 
         except aiopjlink2.PJLinkConnectionClosedError:
             # The mock hangs up on a message it did not expect (see `data_received`).
             if expected.receive_buffer_contents != expected.incoming:
-                raise UnexpectedClientMessageError(
+                msg = (
                     f"projector expected {expected.incoming!r} from the client "
-                    f"but got {expected.receive_buffer_contents!r}",
-                ) from None
+                    f"but got {expected.receive_buffer_contents!r}"
+                )
+                raise UnexpectedClientMessageError(msg) from None
 
         except aiopjlink2.PJLinkAuthenticationError:
             # A wrong password makes a projector hang up (or send ERRA). If the message was not the one
             # the test expected, that is a test bug; otherwise let the test case see the error.
             if expected.receive_buffer_contents != expected.incoming:
-                raise UnexpectedClientMessageError(
+                msg = (
                     f"projector expected {expected.incoming!r} from the client "
-                    f"but got {expected.receive_buffer_contents!r}",
-                ) from None
+                    f"but got {expected.receive_buffer_contents!r}"
+                )
+                raise UnexpectedClientMessageError(msg) from None
             raise
 
         finally:

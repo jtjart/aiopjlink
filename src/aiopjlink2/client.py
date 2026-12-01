@@ -176,11 +176,14 @@ class _Session:
         try:
             raw_line = await self.reader.readuntil(b"\r")
         except asyncio.IncompleteReadError as err:
-            raise PJLinkConnectionClosedError("projector closed the connection") from err
+            msg = "projector closed the connection"
+            raise PJLinkConnectionClosedError(msg) from err
         except asyncio.LimitOverrunError as err:
-            raise PJLinkProtocolError("response from projector is too long") from err
+            msg = "response from projector is too long"
+            raise PJLinkProtocolError(msg) from err
         except OSError as err:
-            raise PJLinkConnectionClosedError(f"connection error - {err}") from err
+            msg = f"connection error - {err}"
+            raise PJLinkConnectionClosedError(msg) from err
 
         # Undecodable bytes in free text become U+FFFD. Structured fields are validated by their parsers.
         return raw_line.decode(errors="replace").lstrip("\n")
@@ -239,13 +242,14 @@ class PJLink:
                 positive.
         """
         if not 0 < port <= MAX_PORT_NUMBER:
-            raise ValueError("port must be between 1 and 65535")
+            msg = "port must be between 1 and 65535"
+            raise ValueError(msg)
         if timeout_seconds <= 0:
-            raise ValueError("timeout_seconds must be positive")
+            msg = "timeout_seconds must be positive"
+            raise ValueError(msg)
         if idle_timeout_seconds <= 0:
-            raise ValueError(
-                "idle_timeout_seconds must be positive (use persistent=False for one connection per command)",
-            )
+            msg = "idle_timeout_seconds must be positive (use persistent=False for one connection per command)"
+            raise ValueError(msg)
         self._address = address
         self._port = port
         self._password = password
@@ -434,10 +438,12 @@ class PJLink:
 
         self._drop_session(session)
         if self._authentication is PJAuth.SHA256:
-            raise PJLinkNotSupportedError("SHA256 authentication not supported by the projector")
+            msg = "SHA256 authentication not supported by the projector"
+            raise PJLinkNotSupportedError(msg)
         if sha256_only:
             # The first try had its MD5 digest rejected, and the projector does not say yes to SHA256 either.
-            raise PJLinkAuthenticationError("authentication failed")
+            msg = "authentication failed"
+            raise PJLinkAuthenticationError(msg)
         # Assumed from now on, even if the new connection fails: a projector that cannot cope with the question
         # must not be asked again by every connection. If it was a SHA256 projector that missed it, the rejected
         # MD5 digest puts that right.
@@ -459,7 +465,8 @@ class PJLink:
         try:
             reader, writer = await asyncio.open_connection(self._address, self._port)
         except OSError as err:
-            raise PJLinkNoConnectionError(f"connection failed - {err}") from err
+            msg = f"connection failed - {err}"
+            raise PJLinkNoConnectionError(msg) from err
         LOGGER.debug("connected to %s:%s", self._address, self._port)
         session = _Session(reader, writer)
         # From here on, however the command ends, `_release_session` keeps or drops this connection.
@@ -490,9 +497,8 @@ class PJLink:
         except PJLinkConnectionClosedError as err:
             if not session.digest_sent or self._password_accepted:
                 raise
-            raise PJLinkAuthenticationError(
-                "projector closed the connection after the password was sent - the password is probably wrong",
-            ) from err
+            msg = "projector closed the connection after the password was sent - the password is probably wrong"
+            raise PJLinkAuthenticationError(msg) from err
 
     @staticmethod
     def _allow_time_to_reject_digest(deadline: asyncio.Timeout) -> None:
@@ -545,7 +551,8 @@ class PJLink:
         if md5_was_used and self._authentication is PJAuth.AUTO and not session.sha256_declined:
             # The projector never said it does not do SHA256: ask again (see `_transmit`).
             raise _Md5RejectedError
-        raise PJLinkAuthenticationError("authentication failed")
+        msg = "authentication failed"
+        raise PJLinkAuthenticationError(msg)
 
     def _should_ask_for_sha256(self) -> bool:
         """Decide whether a new connection should ask the projector for SHA256 (§5.1).
@@ -629,7 +636,8 @@ class PJLink:
             session.writer.write(request_bytes)
             await session.writer.drain()
         except OSError as err:
-            raise PJLinkConnectionClosedError(f"connection error - {err}") from err
+            msg = f"connection error - {err}"
+            raise PJLinkConnectionClosedError(msg) from err
 
     @staticmethod
     async def _discard_unsolicited(session: _Session) -> None:
@@ -644,7 +652,8 @@ class PJLink:
         except TimeoutError:  # Before OSError, which it is a subclass of.
             return
         except OSError as err:
-            raise PJLinkConnectionClosedError(f"connection error - {err}") from err
+            msg = f"connection error - {err}"
+            raise PJLinkConnectionClosedError(msg) from err
         if unsolicited_bytes:
             LOGGER.debug("discarded unsolicited data from the projector: %r", unsolicited_bytes)
 

@@ -40,7 +40,8 @@ class Power:
             ValueError: `state` is `COOLING` or `WARMING`; no command is sent.
         """
         if state in {Power.State.COOLING, Power.State.WARMING}:
-            raise ValueError("expected Power.State.ON or Power.State.OFF")
+            msg = "expected Power.State.ON or Power.State.OFF"
+            raise ValueError(msg)
         await self._sender.transmit_expecting_ok("POWR", state.value, pjclass=pjclass)
 
     async def get(self, pjclass: PJClass = PJClass.ONE) -> State:
@@ -56,7 +57,8 @@ class Power:
         try:
             return Power.State(response_parameter)
         except ValueError as err:
-            raise PJLinkUnexpectedValueError("unexpected power state") from err
+            msg = "unexpected power state"
+            raise PJLinkUnexpectedValueError(msg) from err
 
     async def turn_on(self) -> None:
         """Power the projector on."""

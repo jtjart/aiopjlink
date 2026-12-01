@@ -95,6 +95,7 @@ select = [
     "COM",   # flake8-commas
     "T20",   # flake8-print
     "TC",    # flake8-type-checking
+    "EM",    # flake8-errmsg
 ]
 preview = true
 # explicit-preview-rules = true

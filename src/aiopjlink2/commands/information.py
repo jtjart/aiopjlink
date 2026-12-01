@@ -43,7 +43,8 @@ class Information:
         try:
             return PJClass(await self._sender.query_status("CLSS", pjclass))
         except ValueError as err:
-            raise PJLinkUnexpectedValueError("unexpected PJLink class") from err
+            msg = "unexpected PJLink class"
+            raise PJLinkUnexpectedValueError(msg) from err
 
     async def other_information(self) -> str:
         """Query the other information the manufacturer gives about the projector or display (§4.13).

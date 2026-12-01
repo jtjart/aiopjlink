@@ -52,11 +52,14 @@ class PJCommand:
         # The dataclass is frozen, so its fields are set through `object.__setattr__`.
 
         if not self.name.isupper():
-            raise PJLinkProtocolError("command is not uppercase")
+            msg = "command is not uppercase"
+            raise PJLinkProtocolError(msg)
         if len(self.name.encode()) != _COMMAND_LENGTH:
-            raise PJLinkProtocolError("command is not 4 bytes")
+            msg = "command is not 4 bytes"
+            raise PJLinkProtocolError(msg)
         if len(self.parameter.encode()) > _MAX_COMMAND_PARAM_LENGTH:
-            raise PJLinkProtocolError("command param is larger than 128 bytes")
+            msg = "command param is larger than 128 bytes"
+            raise PJLinkProtocolError(msg)
 
         formatted_line = f"%{self.pjclass.value}{self.name} {self.parameter}\r"
         object.__setattr__(self, "line", formatted_line)
@@ -89,7 +92,8 @@ def parse_response(
     LOGGER.debug("received response: %s", redact_debug_payload(response_line.strip()))
 
     if len(response_line) < _MIN_RESPONSE_LENGTH:
-        raise PJLinkProtocolError("unexpected response - too short")
+        msg = "unexpected response - too short"
+        raise PJLinkProtocolError(msg)
 
     header_character = response_line[0]
     class_digit = response_line[1]
@@ -99,23 +103,31 @@ def parse_response(
     parameter = response_line[7:-1]
 
     if header_character != "%":
-        raise PJLinkProtocolError("unexpected response header")
+        msg = "unexpected response header"
+        raise PJLinkProtocolError(msg)
     if class_digit != expect_pjclass.value:
-        raise PJLinkProtocolError("unexpected response protocol class")
+        msg = "unexpected response protocol class"
+        raise PJLinkProtocolError(msg)
     if separator != "=":
-        raise PJLinkProtocolError("unexpected response separator")
+        msg = "unexpected response separator"
+        raise PJLinkProtocolError(msg)
     if expect_command is not None and command != expect_command:
-        raise PJLinkProtocolError("unexpected response command")
+        msg = "unexpected response command"
+        raise PJLinkProtocolError(msg)
 
     parameter_uppercase = parameter.upper()
     if parameter_uppercase == "ERR1":
-        raise PJLinkNotSupportedError("unsupported command", command=command)
+        msg = "unsupported command"
+        raise PJLinkNotSupportedError(msg, command=command)
     if parameter_uppercase == "ERR2":
-        raise PJLinkInvalidParameterError("out of parameter", command=command)
+        msg = "out of parameter"
+        raise PJLinkInvalidParameterError(msg, command=command)
     if parameter_uppercase == "ERR3":
-        raise PJLinkNotReadyError("unavailable in the current state", command=command)
+        msg = "unavailable in the current state"
+        raise PJLinkNotReadyError(msg, command=command)
     if parameter_uppercase == "ERR4":
-        raise PJLinkMalfunctionError("projector or display failure", command=command)
+        msg = "projector or display failure"
+        raise PJLinkMalfunctionError(msg, command=command)
 
     return command, parameter
 
@@ -143,10 +155,12 @@ def parse_search_response(datagram_text: str) -> str:
     """
     line = datagram_text.rstrip("\r\n")
     if not line.upper().startswith(_SEARCH_RESPONSE_PREFIX):
-        raise PJLinkProtocolError(f"unexpected search response: {line}")
+        msg = f"unexpected search response: {line}"
+        raise PJLinkProtocolError(msg)
     mac_address = parse_mac_address(line[len(_SEARCH_RESPONSE_PREFIX) :])
     if mac_address is None:
-        raise PJLinkProtocolError("unexpected MAC address in search response")
+        msg = "unexpected MAC address in search response"
+        raise PJLinkProtocolError(msg)
     return mac_address
 
 
@@ -164,5 +178,6 @@ def split_notification(datagram_text: str) -> tuple[str, str]:
     """
     line = datagram_text.rstrip("\r\n")
     if len(line) < _MIN_RESPONSE_LENGTH or line[:2] != "%2" or line[6] != "=":
-        raise PJLinkProtocolError(f"unexpected status notification: {line}")
+        msg = f"unexpected status notification: {line}"
+        raise PJLinkProtocolError(msg)
     return line[2:6].upper(), line[7:]

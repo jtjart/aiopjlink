@@ -162,7 +162,8 @@ class AuthTests(unittest.IsolatedAsyncioTestCase):
 
         async def fail_send(link: aiopjlink2.PJLink, session: _Session, command_line: str) -> None:
             session.digest_sent = True
-            raise aiopjlink2.PJLinkConnectionClosedError("simulated send failure")
+            msg = "simulated send failure"
+            raise aiopjlink2.PJLinkConnectionClosedError(msg)
 
         async with raw_tcp_server(handler) as server:
             link = server.client(timeout_seconds=0.5)
