@@ -28,14 +28,14 @@ def unused_port() -> int:
     """A port nothing listens on: asked from the OS and given back at once."""
     with socket.socket() as sock:
         sock.bind((LOCALHOST, 0))
-        return cast(int, sock.getsockname()[1])
+        return cast("int", sock.getsockname()[1])
 
 
 def unused_udp_port() -> int:
     """A local UDP port nothing is using: asked from the OS and given back at once."""
     with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as sock:
         sock.bind((LOCALHOST, 0))
-        return cast(int, sock.getsockname()[1])
+        return cast("int", sock.getsockname()[1])
 
 
 def ipv6_loopback_available() -> bool:
@@ -109,7 +109,7 @@ class PJLinkServerProtocol(asyncio.Protocol):
         self.transport.write(data)
 
     def connection_made(self, transport: asyncio.BaseTransport) -> None:
-        self.transport = cast(asyncio.Transport, transport)
+        self.transport = cast("asyncio.Transport", transport)
         if self.debug:
             peer = self.transport.get_extra_info("peername")
             LOGGER.debug("PJLinkServerProtocol CONNECTION_MADE: %r", peer)

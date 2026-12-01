@@ -94,6 +94,7 @@ select = [
     "S",     # flake8-bandit
     "COM",   # flake8-commas
     "T20",   # flake8-print
+    "TC",    # flake8-type-checking
 ]
 preview = true
 # explicit-preview-rules = true
