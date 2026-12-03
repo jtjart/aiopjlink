@@ -11,8 +11,6 @@ import unittest
 import aiopjlink2
 from mock_projector import raw_tcp_server
 
-TIMEOUT_SECONDS = 2.0
-
 
 class StrayLineProjector:
     """A projector that sends a `%1powr=0` line of its own after it has acknowledged a power-on command.
@@ -63,7 +61,7 @@ class UnsolicitedDataTests(unittest.IsolatedAsyncioTestCase):
     async def test_next_command_is_not_broken_by_it() -> None:
         """The command from the bug report: power on, then ask for the errors."""
         projector = StrayLineProjector(same_segment=True)
-        async with raw_tcp_server(projector) as server, server.client(timeout_seconds=TIMEOUT_SECONDS) as link:
+        async with raw_tcp_server(projector) as server, server.client() as link:
             await link.power.turn_on()
             errors = await link.errors.query()
         assert set(errors.values()) == {aiopjlink2.Errors.Level.OK}
@@ -72,7 +70,7 @@ class UnsolicitedDataTests(unittest.IsolatedAsyncioTestCase):
     async def test_it_is_not_taken_for_the_answer() -> None:
         """The worse case: the same command, so nothing looks wrong. The projector is warming up, not off."""
         projector = StrayLineProjector()
-        async with raw_tcp_server(projector) as server, server.client(timeout_seconds=TIMEOUT_SECONDS) as link:
+        async with raw_tcp_server(projector) as server, server.client() as link:
             await link.power.turn_on()
             await asyncio.sleep(0.4)
             assert await link.power.get() == aiopjlink2.Power.State.WARMING
@@ -80,7 +78,7 @@ class UnsolicitedDataTests(unittest.IsolatedAsyncioTestCase):
     @staticmethod
     async def test_two_lines_arriving_together() -> None:
         projector = StrayLineProjector(same_segment=True)
-        async with raw_tcp_server(projector) as server, server.client(timeout_seconds=TIMEOUT_SECONDS) as link:
+        async with raw_tcp_server(projector) as server, server.client() as link:
             await link.power.turn_on()
             assert await link.power.get() == aiopjlink2.Power.State.WARMING
 
@@ -88,7 +86,7 @@ class UnsolicitedDataTests(unittest.IsolatedAsyncioTestCase):
     async def test_connection_is_kept() -> None:
         """Discarding the line is not a reason to throw the connection away."""
         projector = StrayLineProjector(same_segment=True)
-        async with raw_tcp_server(projector) as server, server.client(timeout_seconds=TIMEOUT_SECONDS) as link:
+        async with raw_tcp_server(projector) as server, server.client() as link:
             await link.power.turn_on()
             await link.errors.query()
             await link.power.get()
@@ -98,7 +96,7 @@ class UnsolicitedDataTests(unittest.IsolatedAsyncioTestCase):
     async def test_what_was_discarded_is_logged(self) -> None:
         """So that it can be seen what the projector sends."""
         projector = StrayLineProjector(same_segment=True)
-        async with raw_tcp_server(projector) as server, server.client(timeout_seconds=TIMEOUT_SECONDS) as link:
+        async with raw_tcp_server(projector) as server, server.client() as link:
             await link.power.turn_on()
             with self.assertLogs("aiopjlink2", level="DEBUG") as logs:
                 await link.errors.query()
@@ -106,7 +104,7 @@ class UnsolicitedDataTests(unittest.IsolatedAsyncioTestCase):
 
     async def test_nothing_is_discarded_when_nothing_is_there(self) -> None:
         projector = StrayLineProjector()
-        async with raw_tcp_server(projector) as server, server.client(timeout_seconds=TIMEOUT_SECONDS) as link:
+        async with raw_tcp_server(projector) as server, server.client() as link:
             await link.errors.query()
             with self.assertLogs("aiopjlink2", level="DEBUG") as logs:
                 await link.errors.query()

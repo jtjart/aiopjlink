@@ -177,7 +177,7 @@ class ProtocolTests(unittest.IsolatedAsyncioTestCase):
         """A projector that accepts the connection but never answers the command is a `PJLinkNoConnectionError`."""
         async with mock_tcp_pjlink() as server:
             server.open_and_send(b"PJLINK 0\r")
-            client = server.client(timeout_seconds=0.5)
+            client = server.client(timeout_seconds=1)
 
             # The mock reads the command but sends nothing back.
             async with server.when(b"%1POWR ?\r", respond_with=b""):

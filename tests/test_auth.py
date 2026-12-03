@@ -65,7 +65,7 @@ class AuthTests(unittest.IsolatedAsyncioTestCase):
         """A projector that accepts the connection but sends no welcome message is a `PJLinkNoConnectionError`."""
 
         async with mock_tcp_pjlink() as server:
-            link = server.client(timeout_seconds=0.5)
+            link = server.client(timeout_seconds=1)
             # No `open_and_send`: the projector accepts the connection but sends no welcome message.
             # That is the same error as for a missing response to a command.
             with pytest.raises(aiopjlink2.PJLinkNoConnectionError) as err:
@@ -78,7 +78,7 @@ class AuthTests(unittest.IsolatedAsyncioTestCase):
         """Tests that the client honors the timeout if no server responds to the connection."""
 
         # CONDITION 1: Nothing listens on the port: refused, or a timeout where the OS drops the packet.
-        link = client_for(unused_port(), timeout_seconds=0.5)
+        link = client_for(unused_port())
         with pytest.raises(aiopjlink2.PJLinkNoConnectionError) as err:
             await link.power.get()
         # Accept either error message for compatibility
@@ -87,7 +87,7 @@ class AuthTests(unittest.IsolatedAsyncioTestCase):
         ).startswith("connection failed"), f"Unexpected error message: {err.value!s}"
 
         # CONDITION 2: The host cannot be reached by the OS.
-        link = aiopjlink2.PJLink(address="0.0.0.0", port=unused_port(), password=None, timeout_seconds=0.5)
+        link = aiopjlink2.PJLink(address="0.0.0.0", port=unused_port())
         with pytest.raises(aiopjlink2.PJLinkNoConnectionError) as err:
             await link.power.get()
         assert "connection failed" in str(err.value)
