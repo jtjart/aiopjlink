@@ -19,12 +19,12 @@ from aiopjlink2.client import _Session
 from mock_projector import RawServer, raw_tcp_server
 
 POWER_ON_RESPONSE = b"%1POWR=1\r"
-TIMEOUT_SECONDS = 2.0
 
 
 class ClientOptions(TypedDict, total=False):
     """Options varied by the connection-mode tests."""
 
+    timeout_seconds: float
     persistent: bool
     idle_timeout_seconds: float
 
@@ -102,10 +102,9 @@ class FakeProjector:
 
 def client_for_server(
     server: RawServer,
-    timeout_seconds: float = TIMEOUT_SECONDS,
     **options: Unpack[ClientOptions],
 ) -> aiopjlink2.PJLink:
-    return server.client(timeout_seconds=timeout_seconds, **options)
+    return server.client(**options)
 
 
 class PersistentTests(unittest.IsolatedAsyncioTestCase):
@@ -139,11 +138,7 @@ class PersistentTests(unittest.IsolatedAsyncioTestCase):
         projector = FakeProjector(token=b"21d0e96e")
         digest = hashlib.md5(b"21d0e96eabc123").hexdigest().encode()
         async with raw_tcp_server(projector) as server:
-            link = server.client(
-                password="abc123",
-                timeout_seconds=TIMEOUT_SECONDS,
-                authentication=aiopjlink2.PJAuth.MD5,
-            )
+            link = server.client(password="abc123", authentication=aiopjlink2.PJAuth.MD5)
             await link.power.get()
             await link.power.get()
             assert projector.lines == [digest + b"%1POWR ?\r", b"%1POWR ?\r"]
@@ -167,8 +162,12 @@ class PersistentTests(unittest.IsolatedAsyncioTestCase):
     @staticmethod
     async def test_timeout_drops_the_connection() -> None:
         """A late answer must not be taken for the answer to the next command."""
-        projector = FakeProjector(replies=[b"%1POWR=0\r"], delays_seconds={0: TIMEOUT_SECONDS * 1.4})
-        async with raw_tcp_server(projector) as server, client_for_server(server) as link:
+        timeout_seconds = 1
+        projector = FakeProjector(replies=[b"%1POWR=0\r"], delays_seconds={0: timeout_seconds * 1.4})
+        async with (
+            raw_tcp_server(projector) as server,
+            client_for_server(server, timeout_seconds=timeout_seconds) as link,
+        ):
             with pytest.raises(aiopjlink2.PJLinkNoConnectionError):
                 await link.power.get()
             # The late "0" would be read here if the connection had been kept.
@@ -257,12 +256,7 @@ class PersistentTests(unittest.IsolatedAsyncioTestCase):
         projector = FakeProjector(token=b"21d0e96e")
         digest = hashlib.md5(b"21d0e96eabc123").hexdigest().encode()
         async with raw_tcp_server(projector) as server:
-            link = server.client(
-                password="abc123",
-                timeout_seconds=TIMEOUT_SECONDS,
-                idle_timeout_seconds=0.2,
-                authentication=aiopjlink2.PJAuth.MD5,
-            )
+            link = server.client(password="abc123", idle_timeout_seconds=0.2, authentication=aiopjlink2.PJAuth.MD5)
             for poll in range(3):  # Three polls.
                 for _ in range(3):  # Three commands per poll.
                     await link.power.get()
@@ -342,12 +336,7 @@ class PerCommandTests(unittest.IsolatedAsyncioTestCase):
         projector = FakeProjector(token=b"21d0e96e")
         digest = hashlib.md5(b"21d0e96eabc123").hexdigest().encode()
         async with raw_tcp_server(projector) as server:
-            link = server.client(
-                password="abc123",
-                timeout_seconds=TIMEOUT_SECONDS,
-                persistent=False,
-                authentication=aiopjlink2.PJAuth.MD5,
-            )
+            link = server.client(password="abc123", persistent=False, authentication=aiopjlink2.PJAuth.MD5)
             await link.power.get()
             await link.power.get()
         assert projector.lines == [digest + b"%1POWR ?\r"] * 2
