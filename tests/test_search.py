@@ -15,7 +15,7 @@ import socket
 import time
 import unittest
 from collections.abc import AsyncGenerator
-from typing import Any, cast
+from typing import Any, Unpack, cast
 from unittest import mock
 
 import pytest
@@ -24,7 +24,7 @@ import aiopjlink2
 from aiopjlink2._protocol import SEARCH_REQUEST, parse_search_response
 from aiopjlink2._search import _MAX_SEARCH_RESULTS, _SearchProtocol
 from aiopjlink2._udp import source_address
-from mock_projector import LOCALHOST, ipv6_loopback_available, search_all, unused_udp_port
+from mock_projector import LOCALHOST, SearchOptions, ipv6_loopback_available, search_all, unused_udp_port
 
 MAC = "00:11:22:33:44:55"
 ACKN = b"%2ACKN=00:11:22:33:44:55\r"
@@ -76,15 +76,15 @@ def numbered_answer(number: int) -> bytes:
     return f"%2ACKN=00:11:22:33:{number // 256:02x}:{number % 256:02x}\r".encode()
 
 
-def search_arguments(server: UdpProjector, **overrides: Any) -> dict[str, Any]:
+def search_arguments(server: UdpProjector, **overrides: Unpack[SearchOptions]) -> SearchOptions:
     """Arguments that make `search` talk to `server` only, from a port the OS chooses."""
-    result: dict[str, Any] = {
-        "duration_seconds": 0.4,
-        "broadcast_address": LOCALHOST,
-        "port": server.port,
-        "local_address": LOCALHOST,
-        "local_port": 0,
-    }
+    result = SearchOptions(
+        duration_seconds=0.4,
+        broadcast_address=LOCALHOST,
+        port=server.port,
+        local_address=LOCALHOST,
+        local_port=0,
+    )
     result.update(overrides)
     return result
 
@@ -443,7 +443,7 @@ class SearchErrorTests(unittest.IsolatedAsyncioTestCase):
 
     async def test_invalid_arguments(self) -> None:
         """Rejected before anything is sent."""
-        cases: dict[str, dict[str, Any]] = {
+        cases: dict[str, SearchOptions] = {
             "duration is zero": {"duration_seconds": 0},
             "duration is negative": {"duration_seconds": -1},
             "broadcast address is not an address": {"broadcast_address": "not-an-address"},

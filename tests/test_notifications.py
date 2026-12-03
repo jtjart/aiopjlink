@@ -11,7 +11,7 @@ import errno
 import socket
 import unittest
 from collections.abc import AsyncGenerator
-from typing import Any
+from typing import TypedDict, Unpack
 from unittest import mock
 
 import pytest
@@ -38,6 +38,13 @@ LISTENER_START_TIMEOUT_SECONDS = 10.0
 ALL_OK = dict.fromkeys(aiopjlink2.Errors.Category, aiopjlink2.Errors.Level.OK)
 
 
+class ListenerOptions(TypedDict, total=False):
+    """Optional keyword arguments accepted by `listen_notifications`."""
+
+    local_address: str | None
+    local_port: int
+
+
 def send_datagram(port: int, datagram: bytes, *, host: str = LOCALHOST) -> None:
     """Send one datagram to `host`, as a projector would."""
     family = socket.AF_INET6 if ":" in host else socket.AF_INET
@@ -45,9 +52,9 @@ def send_datagram(port: int, datagram: bytes, *, host: str = LOCALHOST) -> None:
         sock.sendto(datagram, (host, port))
 
 
-def listener_arguments(port: int, **overrides: Any) -> dict[str, Any]:
+def listener_arguments(port: int, **overrides: Unpack[ListenerOptions]) -> ListenerOptions:
     """Arguments that make the listener listen on `port` of the loopback interface only."""
-    result: dict[str, Any] = {"local_address": LOCALHOST, "local_port": port}
+    result: ListenerOptions = {"local_address": LOCALHOST, "local_port": port}
     result.update(overrides)
     return result
 
@@ -71,7 +78,7 @@ async def take_notifications(notifications: AsyncGenerator[Notification, None], 
         return [await anext(notifications) for _ in range(count)]
 
 
-async def start_listening(**arguments: Any) -> None:
+async def start_listening(**arguments: Unpack[ListenerOptions]) -> None:
     """Start a listener and wait for its first notification, for tests that expect starting it to fail.
 
     If it starts after all, nothing is ever sent to it: the test then fails after `MAX_WAIT_SECONDS` instead of
@@ -81,7 +88,12 @@ async def start_listening(**arguments: Any) -> None:
         await anext(found)
 
 
-async def listen_and_send(port: int, *datagrams: bytes, count: int, **overrides: Any) -> list[Notification]:
+async def listen_and_send(
+    port: int,
+    *datagrams: bytes,
+    count: int,
+    **overrides: Unpack[ListenerOptions],
+) -> list[Notification]:
     """Listen on `port`, send the datagrams to the address listened on, and return the first `count` notifications."""
     async with contextlib.aclosing(listen_notifications(**listener_arguments(port, **overrides))) as found:
         pending = asyncio.ensure_future(take_notifications(found, count))
@@ -458,7 +470,7 @@ class ListenErrorTests(unittest.IsolatedAsyncioTestCase):
 
     async def test_invalid_arguments(self) -> None:
         """Rejected before anything is bound."""
-        cases: dict[str, dict[str, Any]] = {
+        cases: dict[str, ListenerOptions] = {
             "port is zero": {"local_port": 0},
             "port is negative": {"local_port": -1},
             "port is too large": {"local_port": 65536},

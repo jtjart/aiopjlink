@@ -8,8 +8,8 @@ import asyncio
 import contextlib
 import logging
 import socket
-from collections.abc import AsyncGenerator, Awaitable, Callable
-from typing import Any, cast
+from collections.abc import AsyncGenerator, Awaitable, Callable, Sequence
+from typing import TypedDict, Unpack, cast
 
 import aiopjlink2
 
@@ -18,9 +18,28 @@ LOGGER = logging.getLogger(__name__)
 LOCALHOST = "127.0.0.1"
 
 
-def client_for(port: int, **options: Any) -> aiopjlink2.PJLink:
+class PJLinkOptions(TypedDict, total=False):
+    """Optional keyword arguments accepted by `PJLink`."""
+
+    password: str | None
+    timeout_seconds: float
+    persistent: bool
+    idle_timeout_seconds: float
+    authentication: aiopjlink2.PJAuth
+
+
+class SearchOptions(TypedDict, total=False):
+    """Optional keyword arguments accepted by `search`."""
+
+    duration_seconds: float
+    broadcast_address: str | Sequence[str]
+    port: int
+    local_address: str | None
+    local_port: int
+
+
+def client_for(port: int, **options: Unpack[PJLinkOptions]) -> aiopjlink2.PJLink:
     """A `PJLink` for the mock projector on `port` (no password unless `options` give one)."""
-    options.setdefault("password", None)
     return aiopjlink2.PJLink(address=LOCALHOST, port=port, **options)
 
 
@@ -49,7 +68,7 @@ def ipv6_loopback_available() -> bool:
     return True
 
 
-async def search_all(**arguments: Any) -> list[aiopjlink2.SearchResult]:
+async def search_all(**arguments: Unpack[SearchOptions]) -> list[aiopjlink2.SearchResult]:
     """Run `aiopjlink2.search` to the end and return everything it found."""
     return [result async for result in aiopjlink2.search(**arguments)]
 
@@ -98,7 +117,7 @@ class PJLinkServerProtocol(asyncio.Protocol):
         # The server side of the current connection (set by `connection_made`).
         self.transport: asyncio.Transport
 
-    def client(self, **options: Any) -> aiopjlink2.PJLink:
+    def client(self, **options: Unpack[PJLinkOptions]) -> aiopjlink2.PJLink:
         """A `PJLink` connected to this mock projector. `options` are passed on to `PJLink`."""
         return client_for(self.port, **options)
 
@@ -239,7 +258,7 @@ async def mock_tcp_pjlink(
 
 @contextlib.asynccontextmanager
 async def mock_client_server_noauth(
-    **client_options: Any,
+    **client_options: Unpack[PJLinkOptions],
 ) -> AsyncGenerator[tuple[PJLinkServerProtocol, aiopjlink2.PJLink], None]:
     """A mock projector without authentication and a client connected to it.
 
@@ -260,7 +279,7 @@ class RawServer:
     def __init__(self, server: asyncio.Server) -> None:
         self.port: int = server.sockets[0].getsockname()[1]
 
-    def client(self, **options: Any) -> aiopjlink2.PJLink:
+    def client(self, **options: Unpack[PJLinkOptions]) -> aiopjlink2.PJLink:
         """A `PJLink` connected to this server. `options` are passed on to `PJLink`."""
         return client_for(self.port, **options)
 

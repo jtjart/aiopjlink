@@ -9,7 +9,7 @@ import hashlib
 import time
 import unittest
 from collections.abc import Sequence
-from typing import Any
+from typing import TypedDict, Unpack
 from unittest import mock
 
 import pytest
@@ -20,6 +20,13 @@ from mock_projector import RawServer, raw_tcp_server
 
 POWER_ON_RESPONSE = b"%1POWR=1\r"
 TIMEOUT_SECONDS = 2.0
+
+
+class ClientOptions(TypedDict, total=False):
+    """Options varied by the connection-mode tests."""
+
+    persistent: bool
+    idle_timeout_seconds: float
 
 
 class FakeProjector:
@@ -93,7 +100,11 @@ class FakeProjector:
         return self.hang_up_after_answer
 
 
-def client_for_server(server: RawServer, timeout_seconds: float = TIMEOUT_SECONDS, **options: Any) -> aiopjlink2.PJLink:
+def client_for_server(
+    server: RawServer,
+    timeout_seconds: float = TIMEOUT_SECONDS,
+    **options: Unpack[ClientOptions],
+) -> aiopjlink2.PJLink:
     return server.client(timeout_seconds=timeout_seconds, **options)
 
 

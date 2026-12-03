@@ -2,7 +2,6 @@ import asyncio
 import contextlib
 import time
 import unittest
-from typing import Any
 from unittest import mock
 
 import pytest
@@ -18,8 +17,8 @@ async def hang(*_args: object, **_kwargs: object) -> None:
     await asyncio.sleep(3600)
 
 
-def make_client(port: int, **options: Any) -> aiopjlink2.PJLink:
-    return client_for(port, timeout_seconds=TIMEOUT_SECONDS, **options)
+def make_client(port: int, *, persistent: bool = True) -> aiopjlink2.PJLink:
+    return client_for(port, timeout_seconds=TIMEOUT_SECONDS, persistent=persistent)
 
 
 class TimeoutTests(unittest.IsolatedAsyncioTestCase):
