@@ -2,8 +2,9 @@
 
 from enum import Enum
 
-from ..enums import PJClass
-from ..exceptions import PJLinkUnexpectedValueError
+from aiopjlink2.enums import PJClass
+from aiopjlink2.exceptions import PJLinkUnexpectedValueError
+
 from ._sender import CommandSender
 
 _UNPARSABLE_STATUS = "unparsable lamp status"

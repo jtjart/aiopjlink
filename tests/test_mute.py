@@ -51,20 +51,20 @@ class MuteGroup(unittest.IsolatedAsyncioTestCase):
         """Mute status can be set OK using expressive methods."""
         async with mock_client_server_noauth() as (server, client):
             async with server.when(b"%1AVMT 11\r", respond_with=b"%1AVMT=OK\r"):
-                await client.mute.video(True)
+                await client.mute.video(mute=True)
             async with server.when(b"%1AVMT 10\r", respond_with=b"%1AVMT=OK\r"):
-                await client.mute.video(False)
+                await client.mute.video(mute=False)
 
             async with server.when(b"%1AVMT 21\r", respond_with=b"%1AVMT=OK\r"):
-                await client.mute.audio(True)
+                await client.mute.audio(mute=True)
             async with server.when(b"%1AVMT 20\r", respond_with=b"%1AVMT=OK\r"):
-                await client.mute.audio(False)
+                await client.mute.audio(mute=False)
 
             async with server.when(b"%1AVMT 31\r", respond_with=b"%1AVMT=OK\r"):
-                await client.mute.both(True)
+                await client.mute.both(mute=True)
 
             async with server.when(b"%1AVMT 30\r", respond_with=b"%1AVMT=OK\r"):
-                await client.mute.both(False)
+                await client.mute.both(mute=False)
 
     @staticmethod
     async def test_set() -> None:
@@ -72,22 +72,22 @@ class MuteGroup(unittest.IsolatedAsyncioTestCase):
         async with mock_client_server_noauth() as (server, client):
             # The same setting for both tracks takes one command.
             async with server.when(b"%1AVMT 31\r", respond_with=b"%1AVMT=OK\r"):
-                await client.mute.set(True, True)
+                await client.mute.set(video=True, audio=True)
             async with server.when(b"%1AVMT 30\r", respond_with=b"%1AVMT=OK\r"):
-                await client.mute.set(False, False)
+                await client.mute.set(video=False, audio=False)
 
             # Different settings take one command per track.
             async with (
                 server.when(b"%1AVMT 11\r", respond_with=b"%1AVMT=OK\r"),
                 server.when(b"%1AVMT 20\r", respond_with=b"%1AVMT=OK\r"),
             ):
-                await client.mute.set(True, False)
+                await client.mute.set(video=True, audio=False)
 
             async with (
                 server.when(b"%1AVMT 10\r", respond_with=b"%1AVMT=OK\r"),
                 server.when(b"%1AVMT 21\r", respond_with=b"%1AVMT=OK\r"),
             ):
-                await client.mute.set(False, True)
+                await client.mute.set(video=False, audio=True)
 
             # A single track takes one command.
             async with server.when(b"%1AVMT 21\r", respond_with=b"%1AVMT=OK\r"):
@@ -103,4 +103,4 @@ class MuteGroup(unittest.IsolatedAsyncioTestCase):
             # Nothing to change: nothing is sent.
             with pytest.raises(NoClientMessageError):
                 async with server.when(b"%1XXXX 11\r", respond_with=b"NOTHING\r"):
-                    await client.mute.set(None, None)
+                    await client.mute.set(video=None, audio=None)

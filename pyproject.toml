@@ -65,40 +65,17 @@ target-version = "py311"
 src = ["src", "tests"]
 
 [tool.ruff.lint]
-select = [
-    "E",     # pycodestyle
-    "W",     # pycodestyle warnings
-    "F",     # pyflakes
-    "I",     # isort
-    "B",     # flake8-bugbear
-    "UP",    # pyupgrade
-    "ASYNC", # flake8-async
-    "SIM",   # flake8-simplify
-    "C4",    # flake8-comprehensions
-    "PIE",   # flake8-pie
-    "RET",   # flake8-return
-    "RUF",   # Ruff-specific
-    "C90",   # mccabe
-    "TRY",   # tryceratops
-    "PL",    # pylint
-    "SLF",   # flake8-self
-    "ARG",   # flake8-unused-arguments
-    "N",     # pep8-naming
-    "D",     # pydocstyle
-    "ERA",   # eradicate
-    "FIX",   # flake8-fixme
-    "TD",    # flake8-todos
-    "PGH",   # pygrep-hooks
-    "DOC",   # pydoclint
-    "PT",    # flake8-pytest-style
-]
+select = ["ALL"]
 preview = true
-# explicit-preview-rules = true
 
 ignore = [
     "raise-vanilla-args",
-    "docstring-extraneous-exception", # Public methods document exceptions raised by callees, which is part of their contract.
-    "undocumented-param",             # Args documents only non-obvious parameters by convention.
+    "docstring-extraneous-exception",  # Public methods document exceptions raised by callees, which is part of their contract.
+    "undocumented-param",              # Args documents only non-obvious parameters by convention.
+    "hashlib-insecure-hash-function",  # PJLink is specified with those unsecure procedures
+    "hardcoded-bind-all-interfaces",
+    "shebang-missing-executable-file", # Does not work properly in WSL
+    "missing-copyright-notice",
 ]
 
 per-file-ignores = { "tests/**" = [
@@ -109,6 +86,9 @@ per-file-ignores = { "tests/**" = [
     "DOC",
     "import-private-name",
     "magic-value-comparison",
+    "assert",
+    "hardcoded-password-func-arg",
+    "hardcoded-password-string",
 ] }
 
 [tool.ruff.lint.pydocstyle]

@@ -78,7 +78,8 @@ class _SearchProtocol(asyncio.DatagramProtocol):
 
 
 def _resolve_targets(
-    broadcast_address: str | Sequence[str], port: int
+    broadcast_address: str | Sequence[str],
+    port: int,
 ) -> tuple[socket.AddressFamily, list[tuple[Any, ...]]]:
     """Resolve the search targets and their common address family.
 
@@ -90,11 +91,13 @@ def _resolve_targets(
     """
     addresses = [broadcast_address] if isinstance(broadcast_address, str) else list(broadcast_address)
     if not addresses:
-        raise ValueError("at least one broadcast address is required")
+        msg = "at least one broadcast address is required"
+        raise ValueError(msg)
     resolved = [resolve_address(address, port, "broadcast_address") for address in addresses]
     families = {family for family, _ in resolved}
     if len(families) != 1:
-        raise ValueError("broadcast_address must not mix IPv4 and IPv6 addresses")
+        msg = "broadcast_address must not mix IPv4 and IPv6 addresses"
+        raise ValueError(msg)
     return families.pop(), list(dict.fromkeys(sockaddr for _, sockaddr in resolved))
 
 
@@ -111,7 +114,8 @@ def _resolve_local(local_address: str | None, local_port: int, family: socket.Ad
         return ("0.0.0.0" if family == socket.AF_INET else "::", local_port)
     local_family, sockaddr = resolve_address(local_address, local_port, "local_address")
     if local_family != family:
-        raise ValueError("local_address must be of the same IP version as broadcast_address")
+        msg = "local_address must be of the same IP version as broadcast_address"
+        raise ValueError(msg)
     return sockaddr
 
 
@@ -133,7 +137,8 @@ def _send_requests(udp_socket: socket.socket, targets: list[tuple[Any, ...]]) ->
             LOGGER.debug("could not send search request to %s: %s", target_sockaddr[0], err)
             send_errors.append(err)
     if len(send_errors) == len(targets):
-        raise PJLinkNoConnectionError(f"search failed - {send_errors[0]}") from send_errors[0]
+        msg = f"search failed - {send_errors[0]}"
+        raise PJLinkNoConnectionError(msg) from send_errors[0]
 
 
 async def _next_result(answers: asyncio.Queue[SearchResult], deadline: float) -> SearchResult | None:
@@ -201,11 +206,14 @@ async def search(
             search start instruction could not be sent at all (e.g. there is no network).
     """
     if duration_seconds <= 0:
-        raise ValueError("duration_seconds must be positive")
+        msg = "duration_seconds must be positive"
+        raise ValueError(msg)
     if not 0 < port <= MAX_PORT_NUMBER:
-        raise ValueError("port must be between 1 and 65535")
+        msg = "port must be between 1 and 65535"
+        raise ValueError(msg)
     if not 0 <= local_port <= MAX_PORT_NUMBER:
-        raise ValueError("local_port must be between 0 and 65535")
+        msg = "local_port must be between 0 and 65535"
+        raise ValueError(msg)
     family, targets = _resolve_targets(broadcast_address, port)
     local_sockaddr = _resolve_local(local_address, local_port, family)
 
@@ -214,7 +222,7 @@ async def search(
     stack = contextlib.AsyncExitStack()
     try:
         udp_socket = await stack.enter_async_context(
-            open_endpoint(_SearchProtocol(answers), family, local_sockaddr, enable_broadcast=True, purpose="search")
+            open_endpoint(_SearchProtocol(answers), family, local_sockaddr, enable_broadcast=True, purpose="search"),
         )
         _send_requests(udp_socket, targets)
         deadline = loop.time() + duration_seconds

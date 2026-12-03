@@ -22,7 +22,8 @@ def _reset(writer: asyncio.StreamWriter) -> None:
 class ConnectionErrorTests(unittest.IsolatedAsyncioTestCase):
     @staticmethod
     async def _assert_connection_error(
-        expected: type[aiopjlink2.PJLinkConnectionError], server: RawServer | PJLinkServerProtocol | None = None
+        expected: type[aiopjlink2.PJLinkConnectionError],
+        server: RawServer | PJLinkServerProtocol | None = None,
     ) -> aiopjlink2.PJLinkConnectionError:
         """Run a command on `server` (default: nothing listens) and check it fails with `expected`,
         which is also a `PJLinkConnectionError`.

@@ -83,7 +83,7 @@ class AuthTests(unittest.IsolatedAsyncioTestCase):
             await link.power.get()
         # Accept either error message for compatibility
         assert str(err.value).startswith("timeout - projector did not accept the connection in time") or str(
-            err.value
+            err.value,
         ).startswith("connection failed"), f"Unexpected error message: {err.value!s}"
 
         # CONDITION 2: The host cannot be reached by the OS.
@@ -162,7 +162,8 @@ class AuthTests(unittest.IsolatedAsyncioTestCase):
 
         async def fail_send(link: aiopjlink2.PJLink, session: _Session, command_line: str) -> None:
             session.digest_sent = True
-            raise aiopjlink2.PJLinkConnectionClosedError("simulated send failure")
+            msg = "simulated send failure"
+            raise aiopjlink2.PJLinkConnectionClosedError(msg)
 
         async with raw_tcp_server(handler) as server:
             link = server.client(timeout_seconds=0.5)
@@ -190,7 +191,10 @@ class AuthTests(unittest.IsolatedAsyncioTestCase):
 
         async with raw_tcp_server(handler) as server:
             link = server.client(
-                password="abc123", timeout_seconds=0.5, persistent=False, authentication=aiopjlink2.PJAuth.MD5
+                password="abc123",
+                timeout_seconds=0.5,
+                persistent=False,
+                authentication=aiopjlink2.PJAuth.MD5,
             )
             await link.power.get()
             with pytest.raises(aiopjlink2.PJLinkConnectionClosedError):

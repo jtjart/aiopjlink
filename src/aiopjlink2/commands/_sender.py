@@ -2,9 +2,9 @@
 
 from collections.abc import Awaitable, Callable
 
-from .._protocol import PJCommand
-from ..enums import PJClass
-from ..exceptions import PJLinkNotReadyError, PJLinkNotSupportedError, PJLinkUnexpectedValueError
+from aiopjlink2._protocol import PJCommand
+from aiopjlink2.enums import PJClass
+from aiopjlink2.exceptions import PJLinkNotReadyError, PJLinkNotSupportedError, PJLinkUnexpectedValueError
 
 TransmitCommand = Callable[[PJCommand], Awaitable[str]]
 """Sends one command and returns the response parameter: what `PJLink` gives to the command groups."""
@@ -22,7 +22,12 @@ class CommandSender:
         self._transmit_command = transmit_command
 
     async def transmit(
-        self, command: str, parameter: str, pjclass: PJClass, *, not_supported_message: str | None = None
+        self,
+        command: str,
+        parameter: str,
+        pjclass: PJClass,
+        *,
+        not_supported_message: str | None = None,
     ) -> str:
         """Transmit a command and return the response parameter.
 
@@ -63,11 +68,17 @@ class CommandSender:
         """
         response_parameter = await self.transmit(command, "?", pjclass, not_supported_message=not_supported_message)
         if response_parameter.upper() == "OK":
-            raise PJLinkNotReadyError("projector answered a status query with OK", command=command)
+            msg = "projector answered a status query with OK"
+            raise PJLinkNotReadyError(msg, command=command)
         return response_parameter
 
     async def transmit_expecting_ok(
-        self, command: str, parameter: str, pjclass: PJClass, *, not_supported_message: str | None = None
+        self,
+        command: str,
+        parameter: str,
+        pjclass: PJClass,
+        *,
+        not_supported_message: str | None = None,
     ) -> None:
         """Transmit a command and check the response is OK.
 
@@ -77,7 +88,11 @@ class CommandSender:
             PJLinkUnexpectedValueError: The projector did not answer OK.
         """
         response_parameter = await self.transmit(
-            command, parameter, pjclass, not_supported_message=not_supported_message
+            command,
+            parameter,
+            pjclass,
+            not_supported_message=not_supported_message,
         )
         if response_parameter.upper() != "OK":
-            raise PJLinkUnexpectedValueError("expected OK response")
+            msg = "expected OK response"
+            raise PJLinkUnexpectedValueError(msg)

@@ -1,7 +1,8 @@
 """Freeze the picture (§4.25 FREZ, §4.26 FREZ ?)."""
 
-from ..enums import PJClass
-from ..exceptions import PJLinkUnexpectedValueError
+from aiopjlink2.enums import PJClass
+from aiopjlink2.exceptions import PJLinkUnexpectedValueError
+
 from ._sender import CommandSender
 
 
@@ -15,11 +16,14 @@ class Freeze:
         """Initialize the freeze command handler."""
         self._sender = sender
 
-    async def set(self, frozen: bool) -> None:
+    async def set(self, *, freeze: bool) -> None:
         """Freeze or unfreeze the screen (§4.25)."""
-        parameter = "1" if bool(frozen) else "0"
+        parameter = "1" if freeze else "0"
         await self._sender.transmit_expecting_ok(
-            "FREZ", parameter, PJClass.TWO, not_supported_message="freeze not supported"
+            "FREZ",
+            parameter,
+            PJClass.TWO,
+            not_supported_message="freeze not supported",
         )
 
     async def get(self) -> bool:
@@ -32,10 +36,13 @@ class Freeze:
             PJLinkUnexpectedValueError: The projector returned an unknown freeze state.
         """
         response_parameter = await self._sender.query_status(
-            "FREZ", PJClass.TWO, not_supported_message="freeze not supported"
+            "FREZ",
+            PJClass.TWO,
+            not_supported_message="freeze not supported",
         )
         if response_parameter == "0":
             return False
         if response_parameter == "1":
             return True
-        raise PJLinkUnexpectedValueError("unexpected freeze state")
+        msg = "unexpected freeze state"
+        raise PJLinkUnexpectedValueError(msg)

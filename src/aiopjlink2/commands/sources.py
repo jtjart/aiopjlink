@@ -6,12 +6,9 @@ Commands: `INPT`, `INPT ?`, `INST ?`, `INNM ?`, `IRES ?` and `RRES ?`.
 import re
 from enum import Enum
 
-from ..enums import PJClass
-from ..exceptions import (
-    PJLinkInvalidParameterError,
-    PJLinkProjectorError,
-    PJLinkUnexpectedValueError,
-)
+from aiopjlink2.enums import PJClass
+from aiopjlink2.exceptions import PJLinkInvalidParameterError, PJLinkProjectorError, PJLinkUnexpectedValueError
+
 from ._sender import CommandSender
 
 _RESOLUTION_PATTERN = re.compile(r"([0-9]+)x([0-9]+)", re.IGNORECASE)
@@ -31,11 +28,12 @@ def _parse_resolution(resolution_text: str) -> tuple[int, int]:
     """
     resolution_match = _RESOLUTION_PATTERN.fullmatch(resolution_text)
     if resolution_match is None:
-        raise PJLinkUnexpectedValueError(f"unable to parse resolution: {resolution_text}")
+        msg = f"unable to parse resolution: {resolution_text}"
+        raise PJLinkUnexpectedValueError(msg)
     return int(resolution_match[1]), int(resolution_match[2])
 
 
-_INDEX_CHARACTERS = '123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ'
+_INDEX_CHARACTERS = "123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ"
 """The input indexes of the protocol, in the order integers map onto them: 1 is "1", 10 is "A"."""
 
 
@@ -54,10 +52,12 @@ def _to_index_character(index: int | str) -> str:
     if isinstance(index, int):
         if 1 <= index <= len(_INDEX_CHARACTERS):
             return _INDEX_CHARACTERS[index - 1]
-        raise ValueError(f'index must be between 1 and {len(_INDEX_CHARACTERS)}')
+        msg = f"index must be between 1 and {len(_INDEX_CHARACTERS)}"
+        raise ValueError(msg)
     if len(index) == 1 and index.isascii() and index.upper() in _INDEX_CHARACTERS:
         return index.upper()
-    raise ValueError('index must be a single character (1-9 for Class 1, and 1-9A-Z for Class 2)')
+    msg = "index must be a single character (1-9 for Class 1, and 1-9A-Z for Class 2)"
+    raise ValueError(msg)
 
 
 class Sources:
@@ -91,7 +91,9 @@ class Sources:
             ValueError: `index` is not a valid input index. Nothing is sent.
         """
         await self._sender.transmit_expecting_ok(
-            command="INPT", parameter=f"{mode.value}{_to_index_character(index)}", pjclass=pjclass
+            command="INPT",
+            parameter=f"{mode.value}{_to_index_character(index)}",
+            pjclass=pjclass,
         )
 
     async def get(self, pjclass: PJClass = PJClass.ONE) -> tuple[Mode, str]:
@@ -173,9 +175,11 @@ class Sources:
         """
         response_parameter = await self._sender.query_status("IRES", PJClass.TWO)
         if response_parameter == "-":
-            raise PJLinkProjectorError("no signal input")
+            msg = "no signal input"
+            raise PJLinkProjectorError(msg)
         if response_parameter == "*":
-            raise PJLinkProjectorError("unknown signal")
+            msg = "unknown signal"
+            raise PJLinkProjectorError(msg)
         return _parse_resolution(response_parameter)
 
     async def recommended_resolution(self) -> tuple[int, int]:
@@ -200,13 +204,16 @@ def parse_input_source(input_parameter: str) -> tuple[Sources.Mode, str]:
         PJLinkUnexpectedValueError: The input parameter is malformed or uses an unknown mode or index.
     """
     if len(input_parameter) != _SOURCE_TOKEN_LENGTH:
-        raise PJLinkUnexpectedValueError(f"expected {_SOURCE_TOKEN_LENGTH} INPT response characters")
+        msg = f"expected {_SOURCE_TOKEN_LENGTH} INPT response characters"
+        raise PJLinkUnexpectedValueError(msg)
     try:
         mode = Sources.Mode(input_parameter[0])
     except ValueError as err:
-        raise PJLinkUnexpectedValueError("unexpected input source mode") from err
+        msg = "unexpected input source mode"
+        raise PJLinkUnexpectedValueError(msg) from err
     try:
         index = _to_index_character(input_parameter[1])
     except ValueError as err:
-        raise PJLinkUnexpectedValueError("unexpected input source index") from err
+        msg = "unexpected input source index"
+        raise PJLinkUnexpectedValueError(msg) from err
     return mode, index

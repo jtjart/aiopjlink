@@ -27,18 +27,21 @@ def authentication_required(welcome_line: str) -> bool:
         PJLinkProtocolError: The welcome line is not a supported PJLink greeting.
     """
     if len(welcome_line) < _MIN_WELCOME_LENGTH:
-        raise PJLinkProtocolError("unexpected opening header message from projector - too short")
+        msg = "unexpected opening header message from projector - too short"
+        raise PJLinkProtocolError(msg)
 
     greeting_prefix, security_flag, separator = welcome_line[:7], welcome_line[7], welcome_line[8]
     if greeting_prefix.upper() != "PJLINK ":
-        raise PJLinkProtocolError("unexpected opening header message from projector - not PJLink")
+        msg = "unexpected opening header message from projector - not PJLink"
+        raise PJLinkProtocolError(msg)
 
     if security_flag == "0":
         return False
 
     # `PJLINK 1 <token>` is the only other greeting the spec defines.
     if security_flag != "1" or separator != " ":
-        raise PJLinkProtocolError("unexpected opening security message from projector - unrecognized auth method")
+        msg = "unexpected opening security message from projector - unrecognized auth method"
+        raise PJLinkProtocolError(msg)
 
     return True
 
@@ -57,7 +60,8 @@ def build_md5_request(welcome_line: str, command_line: str, password: str | None
         return command_line.encode()
 
     if password is None:
-        raise PJLinkAuthenticationError("password required")
+        msg = "password required"
+        raise PJLinkAuthenticationError(msg)
 
     # Read the random number used to salt the password (excluding the terminating `\r`).
     token = welcome_line[9:-1]

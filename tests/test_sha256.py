@@ -146,7 +146,11 @@ class SecureProjector:
         return nonce, True
 
     async def _authenticate(
-        self, line: bytes, nonce: str | None, reader: asyncio.StreamReader, writer: asyncio.StreamWriter
+        self,
+        line: bytes,
+        nonce: str | None,
+        reader: asyncio.StreamReader,
+        writer: asyncio.StreamWriter,
     ) -> bytes | None:
         verified = self._verify(line, nonce)
 
@@ -159,7 +163,10 @@ class SecureProjector:
         return command
 
     async def _reject_authentication(
-        self, reader: asyncio.StreamReader, writer: asyncio.StreamWriter, nonce: str | None
+        self,
+        reader: asyncio.StreamReader,
+        writer: asyncio.StreamWriter,
+        nonce: str | None,
     ) -> None:
         reject_delay_seconds = self.sha256_reject_delay_seconds if nonce is not None else self.md5_reject_delay_seconds
 
@@ -453,7 +460,11 @@ class LegacyFallbackTests(unittest.IsolatedAsyncioTestCase):
         still `PJLinkAuthenticationError`.
         """
         projector = SecureProjector(
-            sha256=True, md5=False, ignore_inquiries=1, sha256_reject_delay_seconds=10, password="right"
+            sha256=True,
+            md5=False,
+            ignore_inquiries=1,
+            sha256_reject_delay_seconds=10,
+            password="right",
         )
         async with raw_tcp_server(projector) as server:
             link = server.client(password="wrong", timeout_seconds=3)

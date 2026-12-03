@@ -2,8 +2,9 @@
 
 from enum import Enum
 
-from ..enums import PJClass
-from ..exceptions import PJLinkUnexpectedValueError
+from aiopjlink2.enums import PJClass
+from aiopjlink2.exceptions import PJLinkUnexpectedValueError
+
 from ._sender import CommandSender
 
 _NUMBER_OF_ERROR_CATEGORIES = 6
@@ -52,7 +53,8 @@ def parse_error_levels(levels_text: str) -> dict[Errors.Category, Errors.Level]:
         PJLinkUnexpectedValueError: The response has the wrong length or contains an unknown error level.
     """
     if len(levels_text) != _NUMBER_OF_ERROR_CATEGORIES:
-        raise PJLinkUnexpectedValueError("unexpected number of error types reported")
+        msg = "unexpected number of error types reported"
+        raise PJLinkUnexpectedValueError(msg)
     try:
         return {
             Errors.Category.FAN: Errors.Level(levels_text[0]),
@@ -63,4 +65,5 @@ def parse_error_levels(levels_text: str) -> dict[Errors.Category, Errors.Level]:
             Errors.Category.OTHER: Errors.Level(levels_text[5]),
         }
     except ValueError as err:
-        raise PJLinkUnexpectedValueError("unknown error level") from err
+        msg = "unknown error level"
+        raise PJLinkUnexpectedValueError(msg) from err

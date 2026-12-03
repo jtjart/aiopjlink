@@ -16,7 +16,9 @@ class Err1MeaningTests(unittest.IsolatedAsyncioTestCase):
 
     @staticmethod
     async def _err1(
-        command: bytes, respond: bytes, call: Callable[[aiopjlink2.PJLink], Awaitable[object]]
+        command: bytes,
+        respond: bytes,
+        call: Callable[[aiopjlink2.PJLink], Awaitable[object]],
     ) -> PJLinkNotSupportedError:
         async with mock_client_server_noauth() as (server, client):
             with pytest.raises(PJLinkNotSupportedError) as ctx:
@@ -31,7 +33,7 @@ class Err1MeaningTests(unittest.IsolatedAsyncioTestCase):
             (b"%2SVOL 1\r", b"%2SVOL=ERR1\r", lambda c: c.speaker.turn_up(), "no speaker installed", "SVOL"),
             (b"%2SVOL 0\r", b"%2SVOL=ERR1\r", lambda c: c.speaker.turn_down(), "no speaker installed", "SVOL"),
             (b"%2MVOL 1\r", b"%2MVOL=ERR1\r", lambda c: c.microphone.turn_up(), "no microphone installed", "MVOL"),
-            (b"%2FREZ 1\r", b"%2FREZ=ERR1\r", lambda c: c.freeze.set(True), "freeze not supported", "FREZ"),
+            (b"%2FREZ 1\r", b"%2FREZ=ERR1\r", lambda c: c.freeze.set(freeze=True), "freeze not supported", "FREZ"),
             (b"%2FREZ ?\r", b"%2FREZ=ERR1\r", lambda c: c.freeze.get(), "freeze not supported", "FREZ"),
         ]
         for command, respond, call, message, name in cases:
