@@ -28,6 +28,12 @@ DEFAULT_SEARCH_DURATION_SECONDS = 30.0
 DEFAULT_BROADCAST_ADDRESS = "255.255.255.255"
 """The IPv4 limited broadcast address: it goes out of the interface the operating system picks."""
 
+# The port is open to the whole network and nothing authenticates the sender, so a flood of answers with made-up
+# addresses or MAC addresses must not use up memory. Every answer that is passed on is also remembered, to report it
+# only once, so this one limit bounds both what is remembered and what is waiting to be taken. Answers beyond it are
+# dropped: a real network has far fewer projectors.
+_MAX_SEARCH_RESULTS = 1024
+
 
 @dataclasses.dataclass(frozen=True, slots=True)
 class SearchResult:
@@ -60,6 +66,9 @@ class _SearchProtocol(asyncio.DatagramProtocol):
         if result in self._already_reported:
             LOGGER.debug("ignoring repeated search response from %s", sender_address)
             return
+        if len(self._already_reported) >= _MAX_SEARCH_RESULTS:
+            LOGGER.debug("dropping search response from %s: too many projectors have answered", sender_address)
+            return
         self._already_reported.add(result)
         LOGGER.debug("search response from %s", sender_address)
         self._results_queue.put_nowait(result)
@@ -69,7 +78,8 @@ class _SearchProtocol(asyncio.DatagramProtocol):
 
 
 def _resolve_targets(
-    broadcast_address: str | Sequence[str], port: int
+    broadcast_address: str | Sequence[str],
+    port: int,
 ) -> tuple[socket.AddressFamily, list[tuple[Any, ...]]]:
     """Resolve the search targets and their common address family.
 
@@ -81,11 +91,13 @@ def _resolve_targets(
     """
     addresses = [broadcast_address] if isinstance(broadcast_address, str) else list(broadcast_address)
     if not addresses:
-        raise ValueError("at least one broadcast address is required")
+        msg = "at least one broadcast address is required"
+        raise ValueError(msg)
     resolved = [resolve_address(address, port, "broadcast_address") for address in addresses]
     families = {family for family, _ in resolved}
     if len(families) != 1:
-        raise ValueError("broadcast_address must not mix IPv4 and IPv6 addresses")
+        msg = "broadcast_address must not mix IPv4 and IPv6 addresses"
+        raise ValueError(msg)
     return families.pop(), list(dict.fromkeys(sockaddr for _, sockaddr in resolved))
 
 
@@ -102,7 +114,8 @@ def _resolve_local(local_address: str | None, local_port: int, family: socket.Ad
         return ("0.0.0.0" if family == socket.AF_INET else "::", local_port)
     local_family, sockaddr = resolve_address(local_address, local_port, "local_address")
     if local_family != family:
-        raise ValueError("local_address must be of the same IP version as broadcast_address")
+        msg = "local_address must be of the same IP version as broadcast_address"
+        raise ValueError(msg)
     return sockaddr
 
 
@@ -124,7 +137,8 @@ def _send_requests(udp_socket: socket.socket, targets: list[tuple[Any, ...]]) ->
             LOGGER.debug("could not send search request to %s: %s", target_sockaddr[0], err)
             send_errors.append(err)
     if len(send_errors) == len(targets):
-        raise PJLinkNoConnectionError(f"search failed - {send_errors[0]}") from send_errors[0]
+        msg = f"search failed - {send_errors[0]}"
+        raise PJLinkNoConnectionError(msg) from send_errors[0]
 
 
 async def _next_result(answers: asyncio.Queue[SearchResult], deadline: float) -> SearchResult | None:
@@ -155,7 +169,8 @@ async def search(
     """Search for projectors and yield each one as soon as it answers (§3.2).
 
     Sends the search start instruction, then listens for `duration_seconds`. Repeated responses are yielded once;
-    other datagrams are ignored.
+    other datagrams are ignored. Nothing authenticates the sender, so after 1024 different responses the rest
+    are dropped (and logged at DEBUG): a flood of made-up responses cannot fill the memory.
 
     To wait for all of them, iterate to the end: `[found async for found in search()]`
     To stop early, leave the loop and close the generator, so the socket is released at once::
@@ -191,11 +206,14 @@ async def search(
             search start instruction could not be sent at all (e.g. there is no network).
     """
     if duration_seconds <= 0:
-        raise ValueError("duration_seconds must be positive")
+        msg = "duration_seconds must be positive"
+        raise ValueError(msg)
     if not 0 < port <= MAX_PORT_NUMBER:
-        raise ValueError("port must be between 1 and 65535")
+        msg = "port must be between 1 and 65535"
+        raise ValueError(msg)
     if not 0 <= local_port <= MAX_PORT_NUMBER:
-        raise ValueError("local_port must be between 0 and 65535")
+        msg = "local_port must be between 0 and 65535"
+        raise ValueError(msg)
     family, targets = _resolve_targets(broadcast_address, port)
     local_sockaddr = _resolve_local(local_address, local_port, family)
 
@@ -204,7 +222,7 @@ async def search(
     stack = contextlib.AsyncExitStack()
     try:
         udp_socket = await stack.enter_async_context(
-            open_endpoint(_SearchProtocol(answers), family, local_sockaddr, enable_broadcast=True, purpose="search")
+            open_endpoint(_SearchProtocol(answers), family, local_sockaddr, enable_broadcast=True, purpose="search"),
         )
         _send_requests(udp_socket, targets)
         deadline = loop.time() + duration_seconds

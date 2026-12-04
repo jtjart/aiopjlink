@@ -121,7 +121,7 @@ The address of a single projector works as well. Host names do not: they are not
 
 **Local port.** Both ends use UDP port 4352 (Fig. 1 of the spec leaves open whether a projector answers the port the request came from, or port 4352), so the search sends from, and listens on, port 4352. That means one search at a time per local address: a second one, or another program using the port, raises `PJLinkNoConnectionError`. Pass `local_port=0` to let the operating system choose a port; that only works with projectors that answer the port the request came from. `local_address` picks the local interface.
 
-Anything else that arrives on the port is ignored. Problems on this machine (the port is in use, there is no network) raise `PJLinkNoConnectionError`, and a wrong argument raises `ValueError`.
+Anything else that arrives on the port is ignored. Nothing authenticates the sender, so after 1024 different answers the rest are dropped, and a flood of made-up answers cannot fill the memory. Problems on this machine (the port is in use, there is no network) raise `PJLinkNoConnectionError`, and a wrong argument raises `ValueError`.
 
 ## Status notifications
 
@@ -149,7 +149,7 @@ async def main() -> None:
 asyncio.run(main())
 ```
 
-A `Notification` has the `address` it came from (what you give `PJLink(address=...)`) and an `event`: `LinkUp`, `ErrorsChanged` (the same table as `link.errors.query()`), `PowerChanged` or `InputChanged` (the same mode and index as `link.sources.get()`). One listener serves every projector on the network, so with several projectors, run **one** listener and pass each notification on by its `address`. Stop it by cancelling the task, or, to release the socket at once when you leave a loop, with `contextlib.aclosing`, as for `search()` above.
+A `Notification` has the `address` it came from (what you give `PJLink(address=...)`) and an `event`: `LinkUp`, `ErrorsChanged` (the same table as `link.errors.query()`), `PowerChanged` or `InputChanged` (the same mode and index as `link.sources.get()`). One listener serves every projector on the network, so with several projectors, run **one** listener and pass each notification on by its `address`. Stop it by canceling the task, or, to release the socket at once when you leave a loop, with `contextlib.aclosing`, as for `search()` above.
 
 **The projector has to be set up to send them.** The specification says the projector sends to "the IP address registered in advance", and leaves open how that is done: look for a notification or "status notification" destination in the projector's network settings, and enter the address of the machine the listener runs on. The library only listens, and it needs no password.
 
@@ -173,7 +173,7 @@ PJLink(address, idle_timeout_seconds=2)  # one connection per burst of commands 
 PJLink(address, persistent=False)  # one connection per command
 ```
 
-| Mode | Behaviour | Use it for |
+| Mode | Behavior | Use it for |
 |---|---|---|
 | Default (`idle_timeout_seconds=25`) | One connection reused across polls; authentication sent once per connection. | Long-running programs polling every few seconds. |
 | `idle_timeout_seconds=2` | One connection per poll, closed 2 s after the last command. | Freeing the projector between polls. |
@@ -200,7 +200,7 @@ PJLink(address, password="secret", authentication=PJAuth.SHA256)  # never MD5: P
 PJLink(address, password="secret", authentication=PJAuth.MD5)  # never asks for SHA256
 ```
 
-* **The answer is remembered.** Once a projector has not said yes to the question (it answered with an error, hung up, or stayed silent), MD5 is assumed from then on and new connections go straight to MD5, so only the first one pays for the question. That also protects a projector that cannot cope with the question (it may lock up for 30 s, guideline behaviour 6) from being put out of action again by every new connection.
+* **The answer is remembered.** Once a projector has not said yes to the question (it answered with an error, hung up, or stayed silent), MD5 is assumed from then on and new connections go straight to MD5, so only the first one pays for the question. That also protects a projector that cannot cope with the question (it may lock up for 30 s, guideline behavior 6) from being put out of action again by every new connection.
 * **A rejected MD5 digest is retried at once.** If MD5 is rejected by a projector that never said it lacks SHA256 (the question was skipped because MD5 was assumed or worked before, or went unanswered), it may have been switched to SHA256 or just missed the question. The same command then asks again on a new connection, for SHA256 only, with a deadline of its own (a command can thus make two attempts, each bounded by `timeout_seconds`). A projector that did answer the question with an error is not asked again, and a wrong password is never tried twice. A rejected command was not carried out, so this is safe for commands that change something.
 * **A silent projector costs time once.** The question is bound by 2 s, and by half of `timeout_seconds`, so that the command can still reconnect. For a projector that cannot cope with the question at all, use `PJAuth.MD5`.
 * **`ERRA` in answer to the question is not a wrong password.** Some MD5-only projectors answer it that way. A wrong password is reported as `PJLinkAuthenticationError` once the digest has been sent.
@@ -250,6 +250,11 @@ import logging
 
 logging.basicConfig(level=logging.DEBUG)
 ```
+
+## Issues & Support
+
+- **Home Assistant integration issues:** Please report bugs with the Home Assistant `pjlink` integration in the [Home Assistant Core issue tracker](https://github.com/home-assistant/core/issues/new?template=bug_report.yml&integration_link=https://www.home-assistant.io/integrations/pjlink/).
+- **Standalone library issues:** If you encounter a protocol bug, projector compatibility quirk, or issue directly in `aiopjlink2`, please open an issue in [this repository](https://github.com/jtjart/aiopjlink/issues).
 
 ## Development
 

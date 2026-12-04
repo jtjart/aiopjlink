@@ -1,6 +1,8 @@
 import hashlib
 import unittest
 
+import pytest
+
 import aiopjlink2
 from aiopjlink2._protocol import PJCommand
 from mock_projector import (
@@ -14,7 +16,8 @@ from mock_projector import (
 class ReflectiveMockTests(unittest.IsolatedAsyncioTestCase):
     """Validate the test case framework."""
 
-    async def test_mock_nonresponse(self) -> None:
+    @staticmethod
+    async def test_mock_nonresponse() -> None:
         """
         The test framework notices that the client has not issued the expected command.
         It times out with a `NoClientMessageError` and closes the server.
@@ -23,12 +26,13 @@ class ReflectiveMockTests(unittest.IsolatedAsyncioTestCase):
         async with mock_tcp_pjlink() as server:
             server.open_and_send(b"PJLINK 0\r")
 
-            with self.assertRaises(NoClientMessageError):
+            with pytest.raises(NoClientMessageError):
                 async with server.when(b"%1POWR ?\r", respond_with=b"%1POWR=0\r"):
                     # Never give one.
                     pass
 
-    async def test_mock_unexpectedresponse(self) -> None:
+    @staticmethod
+    async def test_mock_unexpectedresponse() -> None:
         """
         The test framework notices that the client has issued an "incorrect" command
         to the one that was expected (in this case, during auth).
@@ -40,21 +44,19 @@ class ReflectiveMockTests(unittest.IsolatedAsyncioTestCase):
         async with mock_tcp_pjlink() as server:
             server.open_and_send(b"PJLINK 1 21d0e96e\r")
 
-            # Expect an unexpected message (valid test behaviour).
-            with self.assertRaises(UnexpectedClientMessageError):
-                # Compute what the projector expects to see if the password was actually "ABC123"
-                # with the above salt token (21d0e96e).
-                salted_password = hashlib.md5(b"21d0e96eABC123").hexdigest().encode()
-                expected_cmd = bytes(salted_password) + b"%1POWR ?\r"
+            # Compute what the projector expects to see if the password was actually "ABC123"
+            # with the above salt token (21d0e96e).
+            salted_password = hashlib.md5(b"21d0e96eABC123").hexdigest().encode()
+            expected_cmd = bytes(salted_password) + b"%1POWR ?\r"
 
-                # Tell the test framework to raise an UnexpectedClientMessageError
-                # if we get a different password sent from the client.  In this case, that is
-                # what we want (not an auth error) because we are testing our ability to mock
-                # a projector and NOT the behaviour of the projector.
+            # Tell the test framework to raise an UnexpectedClientMessageError
+            # if we get a different password sent from the client. In this case, that is
+            # what we want (not an auth error) because we are testing our ability to mock
+            # a projector and NOT the behavior of the projector.
+            with pytest.raises(UnexpectedClientMessageError):
                 async with server.when(expected_cmd, respond_with=b"%1POWR=0\r"):
                     # Give a junk password to trigger the UnexpectedClientMessageError.
-                    link = server.client(password="INCORRECT", authentication=aiopjlink2.PJAuth.MD5)
-                    await link.power.get()
+                    await server.client(password="INCORRECT", authentication=aiopjlink2.PJAuth.MD5).power.get()
 
     async def test_mock_unexpectedresponse_after_connection(self) -> None:
         """
@@ -73,19 +75,20 @@ class ReflectiveMockTests(unittest.IsolatedAsyncioTestCase):
             # Check that the test framework receives the expected message.
             async with server.when(b"%1POWR ?\r", respond_with=b"%1POWR=0\r"):
                 value = await client._transmit(PJCommand("POWR", "?", aiopjlink2.PJClass.ONE))
-                self.assertEqual(value, "0")
+                assert value == "0"
 
             # Check that the test framework receives the expected message - 2nd time.
             async with server.when(b"%1POWR ?\r", respond_with=b"%1POWR=0\r"):
                 value = await client._transmit(PJCommand("POWR", "?", aiopjlink2.PJClass.ONE))
-                self.assertEqual(value, "0")
+                assert value == "0"
 
             # Check that the test framework handles the mistake in the test code.
-            with self.assertRaises(UnexpectedClientMessageError):
+            with pytest.raises(UnexpectedClientMessageError):
                 async with server.when(b"SOME_MESSAGE\r", respond_with=b"%1POWR=0\r"):
                     await client._transmit(PJCommand("POWR", "?", aiopjlink2.PJClass.ONE))
 
-    async def test_mock_response_stacking(self) -> None:
+    @staticmethod
+    async def test_mock_response_stacking() -> None:
         """The test framework allows expected responses to be queued."""
         # Open a connection successfully with no auth.
         async with mock_client_server_noauth() as (server, client):
@@ -94,16 +97,19 @@ class ReflectiveMockTests(unittest.IsolatedAsyncioTestCase):
                 server.when(b"%1CLSS ?\r", respond_with=b"%1CLSS=2\r"),
             ):
                 value = await client._transmit(PJCommand("POWR", "?", aiopjlink2.PJClass.ONE))
-                self.assertEqual(value, "0")
+                assert value == "0"
                 value = await client._transmit(PJCommand("CLSS", "?", aiopjlink2.PJClass.ONE))
-                self.assertEqual(value, "2")
+                assert value == "2"
 
             # Expect a POWR followed by a CLSS - but don't get it, so we should
             # expect a warning about the test case: UnexpectedClientMessageError
-            with self.assertRaises(UnexpectedClientMessageError):
+            async def transmit_in_wrong_order() -> None:
                 async with (
                     server.when(b"%1POWR ?\r", respond_with=b"%1POWR=0\r"),
                     server.when(b"%1CLSS ?\r", respond_with=b"%1CLSS=2\r"),
                 ):
                     await client._transmit(PJCommand("CLSS", "?", aiopjlink2.PJClass.ONE))
                     await client._transmit(PJCommand("POWR", "?", aiopjlink2.PJClass.ONE))
+
+            with pytest.raises(UnexpectedClientMessageError):
+                await transmit_in_wrong_order()

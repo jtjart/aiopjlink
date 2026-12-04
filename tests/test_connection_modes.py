@@ -9,15 +9,24 @@ import hashlib
 import time
 import unittest
 from collections.abc import Sequence
-from typing import Any
+from typing import TypedDict, Unpack
 from unittest import mock
+
+import pytest
 
 import aiopjlink2
 from aiopjlink2.client import _Session
 from mock_projector import RawServer, raw_tcp_server
 
 POWER_ON_RESPONSE = b"%1POWR=1\r"
-TIMEOUT_SECONDS = 2.0
+
+
+class ClientOptions(TypedDict, total=False):
+    """Options varied by the connection-mode tests."""
+
+    timeout_seconds: float
+    persistent: bool
+    idle_timeout_seconds: float
 
 
 class FakeProjector:
@@ -91,93 +100,107 @@ class FakeProjector:
         return self.hang_up_after_answer
 
 
-def client_for_server(server: RawServer, timeout_seconds: float = TIMEOUT_SECONDS, **options: Any) -> aiopjlink2.PJLink:
-    return server.client(timeout_seconds=timeout_seconds, **options)
+def client_for_server(
+    server: RawServer,
+    **options: Unpack[ClientOptions],
+) -> aiopjlink2.PJLink:
+    return server.client(**options)
 
 
 class PersistentTests(unittest.IsolatedAsyncioTestCase):
     """The default: the connection is kept for the next command."""
 
-    async def test_default_is_persistent(self) -> None:
-        self.assertTrue(aiopjlink2.PJLink(address="127.0.0.1").persistent)
-        self.assertFalse(aiopjlink2.PJLink(address="127.0.0.1", persistent=False).persistent)
+    @staticmethod
+    async def test_default_is_persistent() -> None:
+        assert aiopjlink2.PJLink(address="127.0.0.1").persistent
+        assert not aiopjlink2.PJLink(address="127.0.0.1", persistent=False).persistent
 
-    async def test_follow_up_commands_reuse_the_connection(self) -> None:
+    @staticmethod
+    async def test_follow_up_commands_reuse_the_connection() -> None:
         projector = FakeProjector()
         async with raw_tcp_server(projector) as server, client_for_server(server) as link:
             for _ in range(3):
-                self.assertEqual(await link.power.get(), aiopjlink2.Power.State.ON)
-        self.assertEqual(projector.connections, 1)
-        self.assertEqual(len(projector.lines), 3)
+                assert await link.power.get() == aiopjlink2.Power.State.ON
+        assert projector.connections == 1
+        assert len(projector.lines) == 3
 
-    async def test_concurrent_commands_share_the_connection(self) -> None:
+    @staticmethod
+    async def test_concurrent_commands_share_the_connection() -> None:
         projector = FakeProjector()
         async with raw_tcp_server(projector) as server, client_for_server(server) as link:
             results = await asyncio.gather(*(link.power.get() for _ in range(5)))
-        self.assertEqual(results, [aiopjlink2.Power.State.ON] * 5)
-        self.assertEqual(projector.connections, 1)
+        assert results == [aiopjlink2.Power.State.ON] * 5
+        assert projector.connections == 1
 
-    async def test_digest_is_sent_with_the_first_command_only(self) -> None:
+    @staticmethod
+    async def test_digest_is_sent_with_the_first_command_only() -> None:
         """§5.3: after the first command the authentication data may be left out."""
         projector = FakeProjector(token=b"21d0e96e")
         digest = hashlib.md5(b"21d0e96eabc123").hexdigest().encode()
         async with raw_tcp_server(projector) as server:
-            link = server.client(
-                password="abc123", timeout_seconds=TIMEOUT_SECONDS, authentication=aiopjlink2.PJAuth.MD5
-            )
+            link = server.client(password="abc123", authentication=aiopjlink2.PJAuth.MD5)
             await link.power.get()
             await link.power.get()
-            self.assertEqual(projector.lines, [digest + b"%1POWR ?\r", b"%1POWR ?\r"])
+            assert projector.lines == [digest + b"%1POWR ?\r", b"%1POWR ?\r"]
 
             # A new connection has to authenticate again.
             await link.close()
             await link.power.get()
             await link.close()
-            self.assertEqual(projector.lines[2], digest + b"%1POWR ?\r")
+            assert projector.lines[2] == digest + b"%1POWR ?\r"
 
-    async def test_projector_error_keeps_the_connection(self) -> None:
+    @staticmethod
+    async def test_projector_error_keeps_the_connection() -> None:
         """ERR3 is a complete answer: the connection is fine and carries the next command."""
         projector = FakeProjector(replies=[b"%1POWR=ERR3\r"])
         async with raw_tcp_server(projector) as server, client_for_server(server) as link:
-            with self.assertRaises(aiopjlink2.PJLinkNotReadyError):
+            with pytest.raises(aiopjlink2.PJLinkNotReadyError):
                 await link.power.get()
-            self.assertEqual(await link.power.get(), aiopjlink2.Power.State.ON)
-        self.assertEqual(projector.connections, 1)
+            assert await link.power.get() == aiopjlink2.Power.State.ON
+        assert projector.connections == 1
 
-    async def test_timeout_drops_the_connection(self) -> None:
+    @staticmethod
+    async def test_timeout_drops_the_connection() -> None:
         """A late answer must not be taken for the answer to the next command."""
-        projector = FakeProjector(replies=[b"%1POWR=0\r"], delays_seconds={0: TIMEOUT_SECONDS * 1.4})
-        async with raw_tcp_server(projector) as server, client_for_server(server) as link:
-            with self.assertRaises(aiopjlink2.PJLinkNoConnectionError):
+        timeout_seconds = 1
+        projector = FakeProjector(replies=[b"%1POWR=0\r"], delays_seconds={0: timeout_seconds * 1.4})
+        async with (
+            raw_tcp_server(projector) as server,
+            client_for_server(server, timeout_seconds=timeout_seconds) as link,
+        ):
+            with pytest.raises(aiopjlink2.PJLinkNoConnectionError):
                 await link.power.get()
             # The late "0" would be read here if the connection had been kept.
-            self.assertEqual(await link.power.get(), aiopjlink2.Power.State.ON)
-        self.assertEqual(projector.connections, 2)
+            assert await link.power.get() == aiopjlink2.Power.State.ON
+        assert projector.connections == 2
 
-    async def test_cancelled_command_drops_the_connection(self) -> None:
-        """Same for a command whose caller gave up (e.g. a cancelled service call)."""
+    @staticmethod
+    async def test_canceled_command_drops_the_connection() -> None:
+        """Same for a command whose caller gave up (e.g. a canceled service call)."""
         response_gate = asyncio.Event()
         projector = FakeProjector(replies=[b"%1POWR=0\r"], response_gate=response_gate)
         async with raw_tcp_server(projector) as server, client_for_server(server, timeout_seconds=10) as link:
             task = asyncio.create_task(link.power.get())
             await asyncio.wait_for(projector.command_received.wait(), timeout=5)
             task.cancel()
-            with self.assertRaises(asyncio.CancelledError):
+            with pytest.raises(asyncio.CancelledError):
                 await task
             response_gate.set()
-            self.assertEqual(await link.power.get(), aiopjlink2.Power.State.ON)
-        self.assertEqual(projector.connections, 2)
+            assert await link.power.get() == aiopjlink2.Power.State.ON
+        assert projector.connections == 2
 
-    async def test_connection_closed_by_the_projector_is_replaced(self) -> None:
+    @staticmethod
+    async def test_connection_closed_by_the_projector_is_replaced() -> None:
         """The projector drops a silent connection (§5.4): the next command connects again, no error."""
         projector = FakeProjector(hang_up_after_answer=True)
         async with raw_tcp_server(projector) as server, client_for_server(server) as link:
             for connection_number in range(3):
-                self.assertEqual(await link.power.get(), aiopjlink2.Power.State.ON)
+                assert await link.power.get() == aiopjlink2.Power.State.ON
                 await projector.wait_for_closed_connections(connection_number + 1)
-        self.assertEqual(projector.connections, 3)
+        assert projector.connections == 3
 
-    async def test_query_is_repeated_when_the_kept_connection_is_dead(self) -> None:
+    @staticmethod
+    async def test_query_is_repeated_when_the_kept_connection_is_dead() -> None:
         """The projector hangs up right when the next query is sent: it is repeated on a new connection."""
         projector = FakeProjector(hang_up_after_answer=True)
         async with raw_tcp_server(projector) as server, client_for_server(server) as link:
@@ -185,10 +208,11 @@ class PersistentTests(unittest.IsolatedAsyncioTestCase):
             await projector.wait_for_closed_connections(1)
             # Pretend not to have noticed the hang-up yet, as when it happens in the same instant.
             with mock.patch.object(_Session, "usable", new_callable=mock.PropertyMock, return_value=True):
-                self.assertEqual(await link.power.get(), aiopjlink2.Power.State.ON)
-        self.assertEqual(projector.connections, 2)
+                assert await link.power.get() == aiopjlink2.Power.State.ON
+        assert projector.connections == 2
 
-    async def test_command_that_changes_something_is_not_repeated(self) -> None:
+    @staticmethod
+    async def test_command_that_changes_something_is_not_repeated() -> None:
         """The projector may have carried it out before it hung up, so the caller gets the error."""
         projector = FakeProjector(hang_up_after_answer=True)
         async with raw_tcp_server(projector) as server, client_for_server(server) as link:
@@ -196,31 +220,34 @@ class PersistentTests(unittest.IsolatedAsyncioTestCase):
             await projector.wait_for_closed_connections(1)
             with (
                 mock.patch.object(_Session, "usable", new_callable=mock.PropertyMock, return_value=True),
-                self.assertRaises(aiopjlink2.PJLinkConnectionClosedError),
+                pytest.raises(aiopjlink2.PJLinkConnectionClosedError),
             ):
                 await link.power.turn_on()
             # The failed connection was dropped: the next command works.
-            self.assertEqual(await link.power.get(), aiopjlink2.Power.State.ON)
+            assert await link.power.get() == aiopjlink2.Power.State.ON
         # One connection for the first query, one for the last. A repeat would have needed a third.
-        self.assertEqual(projector.connections, 2)
+        assert projector.connections == 2
 
-    async def test_idle_connection_is_released(self) -> None:
+    @staticmethod
+    async def test_idle_connection_is_released() -> None:
         """A connection nobody uses is given back, so another controller can get in."""
         projector = FakeProjector()
         async with raw_tcp_server(projector) as server, client_for_server(server, idle_timeout_seconds=0.1) as link:
             await link.power.get()
-            self.assertEqual(projector.open_connections, 1)
+            assert projector.open_connections == 1
             await projector.wait_for_closed_connections(1)
-            self.assertEqual(projector.open_connections, 0)
-            self.assertEqual(await link.power.get(), aiopjlink2.Power.State.ON)
-        self.assertEqual(projector.connections, 2)
+            assert projector.open_connections == 0
+            assert await link.power.get() == aiopjlink2.Power.State.ON
+        assert projector.connections == 2
 
-    async def test_idle_timeout_must_be_positive(self) -> None:
+    @staticmethod
+    async def test_idle_timeout_must_be_positive() -> None:
         for bad in (0, -1):
-            with self.assertRaises(ValueError):
+            with pytest.raises(ValueError, match="idle_timeout_seconds must be positive"):
                 aiopjlink2.PJLink(address="127.0.0.1", idle_timeout_seconds=bad)
 
-    async def test_short_idle_timeout_gives_one_connection_per_burst(self) -> None:
+    @staticmethod
+    async def test_short_idle_timeout_gives_one_connection_per_burst() -> None:
         """Three commands at once share a connection, which is closed before the next poll.
 
         This is what the Home Assistant integration did before it used this library: one connection
@@ -229,23 +256,19 @@ class PersistentTests(unittest.IsolatedAsyncioTestCase):
         projector = FakeProjector(token=b"21d0e96e")
         digest = hashlib.md5(b"21d0e96eabc123").hexdigest().encode()
         async with raw_tcp_server(projector) as server:
-            link = server.client(
-                password="abc123",
-                timeout_seconds=TIMEOUT_SECONDS,
-                idle_timeout_seconds=0.2,
-                authentication=aiopjlink2.PJAuth.MD5,
-            )
+            link = server.client(password="abc123", idle_timeout_seconds=0.2, authentication=aiopjlink2.PJAuth.MD5)
             for poll in range(3):  # Three polls.
                 for _ in range(3):  # Three commands per poll.
                     await link.power.get()
                 await projector.wait_for_closed_connections(poll + 1)
-                self.assertEqual(projector.open_connections, 0)
-        self.assertEqual(projector.connections, 3)
+                assert projector.open_connections == 0
+        assert projector.connections == 3
         # The digest went out once per connection, not once per command.
-        self.assertEqual(sum(line.startswith(digest) for line in projector.lines), 3)
-        self.assertEqual(len(projector.lines), 9)
+        assert sum(line.startswith(digest) for line in projector.lines) == 3
+        assert len(projector.lines) == 9
 
-    async def test_close_releases_the_connection(self) -> None:
+    @staticmethod
+    async def test_close_releases_the_connection() -> None:
         projector = FakeProjector()
         async with raw_tcp_server(projector) as server:
             link = client_for_server(server)
@@ -253,18 +276,19 @@ class PersistentTests(unittest.IsolatedAsyncioTestCase):
             await link.close()
             await link.close()  # Safe to repeat.
             await projector.wait_for_closed_connections(1)
-            self.assertEqual(projector.open_connections, 0)
+            assert projector.open_connections == 0
 
             # Still usable: it connects again.
-            self.assertEqual(await link.power.get(), aiopjlink2.Power.State.ON)
+            assert await link.power.get() == aiopjlink2.Power.State.ON
             await link.close()
-        self.assertEqual(projector.connections, 2)
+        assert projector.connections == 2
 
     @staticmethod
     async def test_close_before_any_command() -> None:
         await aiopjlink2.PJLink(address="127.0.0.1").close()
 
-    async def test_close_is_bounded(self) -> None:
+    @staticmethod
+    async def test_close_is_bounded() -> None:
         """A connection that never finishes closing does not stall `close`."""
 
         async def hang(*_args: object, **_kwargs: object) -> None:
@@ -279,45 +303,43 @@ class PersistentTests(unittest.IsolatedAsyncioTestCase):
             ):
                 start = time.monotonic()
                 await link.close()
-            self.assertLess(time.monotonic() - start, 1)
+            assert time.monotonic() - start < 1
 
 
 class PerCommandTests(unittest.IsolatedAsyncioTestCase):
     """`persistent=False`: every command has a connection of its own, as §5.4 describes."""
 
-    async def test_every_command_opens_and_closes_a_connection(self) -> None:
+    @staticmethod
+    async def test_every_command_opens_and_closes_a_connection() -> None:
         projector = FakeProjector()
         async with raw_tcp_server(projector) as server:
             link = client_for_server(server, persistent=False)
             for connection_number in range(3):
-                self.assertEqual(await link.power.get(), aiopjlink2.Power.State.ON)
+                assert await link.power.get() == aiopjlink2.Power.State.ON
                 await projector.wait_for_closed_connections(connection_number + 1)
-                self.assertEqual(projector.open_connections, 0)
-        self.assertEqual(projector.connections, 3)
+                assert projector.open_connections == 0
+        assert projector.connections == 3
 
-    async def test_idle_timeout_does_not_apply(self) -> None:
+    @staticmethod
+    async def test_idle_timeout_does_not_apply() -> None:
         projector = FakeProjector()
         async with raw_tcp_server(projector) as server:
             link = client_for_server(server, persistent=False, idle_timeout_seconds=30)
             await link.power.get()
             await link.power.get()
             await projector.wait_for_closed_connections(2)
-            self.assertEqual(projector.open_connections, 0)
-        self.assertEqual(projector.connections, 2)
+            assert projector.open_connections == 0
+        assert projector.connections == 2
 
-    async def test_digest_is_sent_with_every_command(self) -> None:
+    @staticmethod
+    async def test_digest_is_sent_with_every_command() -> None:
         projector = FakeProjector(token=b"21d0e96e")
         digest = hashlib.md5(b"21d0e96eabc123").hexdigest().encode()
         async with raw_tcp_server(projector) as server:
-            link = server.client(
-                password="abc123",
-                timeout_seconds=TIMEOUT_SECONDS,
-                persistent=False,
-                authentication=aiopjlink2.PJAuth.MD5,
-            )
+            link = server.client(password="abc123", persistent=False, authentication=aiopjlink2.PJAuth.MD5)
             await link.power.get()
             await link.power.get()
-        self.assertEqual(projector.lines, [digest + b"%1POWR ?\r"] * 2)
+        assert projector.lines == [digest + b"%1POWR ?\r"] * 2
 
     @staticmethod
     async def test_close_does_nothing() -> None:

@@ -50,11 +50,13 @@ def resolve_address(host: str, port: int, argument_name: str) -> tuple[socket.Ad
         ValueError: `host` is empty or is not a numeric IP address.
     """
     if not host:
-        raise ValueError(f"{argument_name} is not a usable IP address: {host!r}")
+        msg = f"{argument_name} is not a usable IP address: {host!r}"
+        raise ValueError(msg)
     try:
         address_infos = socket.getaddrinfo(host, port, 0, socket.SOCK_DGRAM, 0, socket.AI_NUMERICHOST)
     except (socket.gaierror, UnicodeError) as err:
-        raise ValueError(f"{argument_name} is not a usable IP address: {host!r}") from err
+        msg = f"{argument_name} is not a usable IP address: {host!r}"
+        raise ValueError(msg) from err
     family, _, _, _, sockaddr = address_infos[0]
     return family, sockaddr
 
@@ -85,22 +87,25 @@ async def open_endpoint(
     try:
         udp_socket = socket.socket(family, socket.SOCK_DGRAM)
     except OSError as err:
-        raise PJLinkNoConnectionError(f"{purpose} failed - {err}") from err
+        msg = f"{purpose} failed - {err}"
+        raise PJLinkNoConnectionError(msg) from err
 
     try:
-        udp_socket.setblocking(False)
+        blocking = False
+        udp_socket.setblocking(blocking)
         if enable_broadcast and family == socket.AF_INET:
             udp_socket.setsockopt(socket.SOL_SOCKET, socket.SO_BROADCAST, 1)
         udp_socket.bind(local_sockaddr)
 
     except OSError as err:
         udp_socket.close()
-        raise PJLinkNoConnectionError(f"{purpose} failed - {err}") from err
+        msg = f"{purpose} failed - {err}"
+        raise PJLinkNoConnectionError(msg) from err
 
     try:
         transport, _ = await asyncio.get_running_loop().create_datagram_endpoint(lambda: protocol, sock=udp_socket)
     except BaseException:
-        # The transport does not own the socket yet, so closing it is up to us (also when we are cancelled).
+        # The transport does not own the socket yet, so closing it is up to us (also when we are canceled).
         udp_socket.close()
         raise
 

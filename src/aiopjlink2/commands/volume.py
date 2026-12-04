@@ -2,7 +2,8 @@
 
 from typing import Literal
 
-from ..enums import PJClass
+from aiopjlink2.enums import PJClass
+
 from ._sender import CommandSender
 
 _NOT_INSTALLED_MESSAGES = {"SVOL": "no speaker installed", "MVOL": "no microphone installed"}
@@ -41,11 +42,17 @@ class Volume:
     async def turn_up(self) -> None:
         """Increase the volume by one unit."""
         await self._sender.transmit_expecting_ok(
-            self.command, "1", PJClass.TWO, not_supported_message=self._not_installed_message
+            self.command,
+            "1",
+            PJClass.TWO,
+            not_supported_message=self._not_installed_message,
         )
 
     async def turn_down(self) -> None:
         """Decrease the volume by one unit."""
         await self._sender.transmit_expecting_ok(
-            self.command, "0", PJClass.TWO, not_supported_message=self._not_installed_message
+            self.command,
+            "0",
+            PJClass.TWO,
+            not_supported_message=self._not_installed_message,
         )

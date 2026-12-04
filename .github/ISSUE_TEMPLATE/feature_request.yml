@@ -1,0 +1,20 @@
+name: Library Feature Request
+description: Suggest a new PJLink protocol feature, helper, or API improvement in aiopjlink2
+title: "[Feature]: "
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: Use Case / Problem
+      description: What are you trying to achieve with `aiopjlink2` that is currently missing or awkward?
+    validations:
+      required: true
+
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed API or Protocol Support
+      description: Describe the desired API, PJLink Class 1/2 command support, or behavior.
+    validations:
+      required: true

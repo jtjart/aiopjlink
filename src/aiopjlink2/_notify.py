@@ -96,25 +96,28 @@ def parse_event(datagram_text: str) -> NotificationEvent:
         The notification event represented by the datagram.
 
     Raises:
-        PJLinkProtocolError: The datagram is not a recognised PJLink status notification.
+        PJLinkProtocolError: The datagram is not a recognized PJLink status notification.
         PJLinkUnexpectedValueError: The notification contains a value that is not defined.
     """
     command, parameter = split_notification(datagram_text)
     if command == "LKUP":
         mac_address = parse_mac_address(parameter)
         if mac_address is None:
-            raise PJLinkProtocolError("unexpected MAC address in status notification")
+            msg = "unexpected MAC address in status notification"
+            raise PJLinkProtocolError(msg)
         return LinkUp(mac_address)
     if command == "ERST":
         return ErrorsChanged(parse_error_levels(parameter))
     if command == "POWR":
         if parameter not in {"0", "1"}:
-            raise PJLinkUnexpectedValueError("unexpected power status notification")
+            msg = "unexpected power status notification"
+            raise PJLinkUnexpectedValueError(msg)
         return PowerChanged(powered_on=parameter == "1")
     if command == "INPT":
         mode, index = parse_input_source(parameter)
         return InputChanged(mode, index)
-    raise PJLinkProtocolError(f"unexpected status notification command: {command}")
+    msg = f"unexpected status notification command: {command}"
+    raise PJLinkProtocolError(msg)
 
 
 class _NotificationProtocol(asyncio.DatagramProtocol):
@@ -151,7 +154,7 @@ async def listen_notifications(
 ) -> AsyncGenerator[Notification, None]:
     """Listen for status notifications and yield each one as it arrives (§3.3).
 
-    Listens until the generator is closed or the task that iterates it is cancelled; close it when you are
+    Listens until the generator is closed or the task that iterates it is canceled; close it when you are
     done, so the socket is released at once::
 
         async with contextlib.aclosing(listen_notifications()) as notifications:
@@ -180,7 +183,8 @@ async def listen_notifications(
         PJLinkNoConnectionError: The socket could not be opened or bound, e.g. because the local port is in use.
     """
     if not 0 < local_port <= MAX_PORT_NUMBER:
-        raise ValueError("local_port must be between 1 and 65535")
+        msg = "local_port must be between 1 and 65535"
+        raise ValueError(msg)
     if local_address is None:
         family, local_sockaddr = socket.AF_INET, ("0.0.0.0", local_port)
     else:
@@ -196,7 +200,7 @@ async def listen_notifications(
                 local_sockaddr,
                 enable_broadcast=False,
                 purpose="listening for notifications",
-            )
+            ),
         )
         while True:
             yield await pending_notifications.get()

@@ -78,6 +78,7 @@ from ._auth import (
 )
 from ._debug import LOGGER, redact_debug_payload
 from ._protocol import PJCommand, parse_response
+from ._udp import MAX_PORT_NUMBER
 from .commands import Errors, Filter, Freeze, Information, Lamp, Mute, Power, Sources, Volume
 from .commands._sender import CommandSender
 from .enums import PJAuth, PJClass
@@ -162,6 +163,31 @@ class _Session:
         """False once the projector or the network has closed the connection."""
         return not (self.writer.is_closing() or self.reader.at_eof() or self.reader.exception() is not None)
 
+    async def read_line(self) -> str:
+        """Read the next CR-terminated message.
+
+        Returns:
+            The decoded line including its CR terminator.
+
+        Raises:
+            PJLinkConnectionClosedError: The projector closes or loses the connection.
+            PJLinkProtocolError: The response line is longer than the protocol limit.
+        """
+        try:
+            raw_line = await self.reader.readuntil(b"\r")
+        except asyncio.IncompleteReadError as err:
+            msg = "projector closed the connection"
+            raise PJLinkConnectionClosedError(msg) from err
+        except asyncio.LimitOverrunError as err:
+            msg = "response from projector is too long"
+            raise PJLinkProtocolError(msg) from err
+        except OSError as err:
+            msg = f"connection error - {err}"
+            raise PJLinkConnectionClosedError(msg) from err
+
+        # Undecodable bytes in free text become U+FFFD. Structured fields are validated by their parsers.
+        return raw_line.decode(errors="replace").lstrip("\n")
+
 
 class PJLink:
     """Manages a PJLink connection to a projector.
@@ -191,7 +217,6 @@ class PJLink:
         port: int = 4352,
         password: str | None = None,
         timeout_seconds: float = 4,
-        encoding: str = "utf-8",
         *,
         persistent: bool = True,
         idle_timeout_seconds: float = DEFAULT_IDLE_TIMEOUT_SECONDS,
@@ -201,12 +226,10 @@ class PJLink:
 
         Args:
             address: Projector IP address or host name.
-            port: Projector TCP port.
+            port: Projector TCP port, 1 to 65535.
             password: Password, if the projector requires authentication.
-            timeout_seconds: Command deadline, including connection setup. A wrong password is reported as
-                `PJLinkAuthenticationError`, not a timeout.
-            encoding: Encoding for command and response text. Undecodable response bytes are
-                replaced with U+FFFD.
+            timeout_seconds: Command deadline in seconds, including connection setup. Must be positive. A wrong
+                password is reported as `PJLinkAuthenticationError`, not a timeout.
             persistent: Reuse the connection between commands. When False, `close()` is a no-op and each command
                 uses its own connection.
             idle_timeout_seconds: How long to keep an idle connection open. The projector closes it after 30
@@ -215,17 +238,22 @@ class PJLink:
                 `PJAuth.SHA256` never falls back, and `PJAuth.MD5` skips SHA256 negotiation.
 
         Raises:
-            ValueError: `idle_timeout_seconds` is not positive.
+            ValueError: `port` is not a TCP port number, or `timeout_seconds` or `idle_timeout_seconds` is not
+                positive.
         """
+        if not 0 < port <= MAX_PORT_NUMBER:
+            msg = "port must be between 1 and 65535"
+            raise ValueError(msg)
+        if timeout_seconds <= 0:
+            msg = "timeout_seconds must be positive"
+            raise ValueError(msg)
         if idle_timeout_seconds <= 0:
-            raise ValueError(
-                "idle_timeout_seconds must be positive (use persistent=False for one connection per command)"
-            )
+            msg = "idle_timeout_seconds must be positive (use persistent=False for one connection per command)"
+            raise ValueError(msg)
         self._address = address
         self._port = port
         self._password = password
         self._timeout_seconds = timeout_seconds
-        self._encoding = encoding
         self._persistent = persistent
         self._idle_timeout_seconds = idle_timeout_seconds
         self._authentication = authentication
@@ -236,7 +264,7 @@ class PJLink:
 
         # The connection to the projector: kept between commands, and the one a command uses while it runs.
         # It is only replaced with the command lock held. The idle timer, which does not take the lock, is
-        # cancelled when a command starts and only set when one ends.
+        # canceled when a command starts and only set when one ends.
         self._session: _Session | None = None
         self._idle_close_timer: asyncio.TimerHandle | None = None
 
@@ -274,7 +302,10 @@ class PJLink:
         return self
 
     async def __aexit__(
-        self, exc_type: type[BaseException] | None, exc: BaseException | None, tb: TracebackType | None
+        self,
+        exc_type: type[BaseException] | None,
+        exc: BaseException | None,
+        tb: TracebackType | None,
     ) -> None:
         """Close the client when leaving an async context manager block."""
         await self.close()
@@ -291,30 +322,6 @@ class PJLink:
             session, self._session = self._session, None
             if session is not None:
                 await self._close_session(session)
-
-    async def _read_line(self, reader: asyncio.StreamReader) -> str:
-        """Read the next CR-terminated message.
-
-        Returns:
-            The decoded line including its CR terminator.
-
-        Raises:
-            PJLinkConnectionClosedError: The projector closes or loses the connection.
-            PJLinkProtocolError: The response line is longer than the protocol limit.
-        """
-        try:
-            raw_line = await reader.readuntil(b"\r")
-        except asyncio.IncompleteReadError as err:
-            raise PJLinkConnectionClosedError("projector closed the connection") from err
-        except asyncio.LimitOverrunError as err:
-            raise PJLinkProtocolError("response from projector is too long") from err
-        except OSError as err:
-            raise PJLinkConnectionClosedError(f"connection error - {err}") from err
-
-        # The spec prescribes UTF-8, but free text (a projector name, say) does turn up in other encodings. That must
-        # not make the whole answer unreadable: undecodable bytes become U+FFFD. The fields that are not free text are
-        # validated by their parsers anyway, so garbage still ends up as an error there.
-        return raw_line.decode(self._encoding, errors="replace").lstrip("\n")
 
     async def _transmit(self, command: PJCommand) -> str:
         """Send one command, authenticating and connecting first if needed.
@@ -374,7 +381,11 @@ class PJLink:
         return PJLinkNoConnectionError(session.phase.value)
 
     async def _send_until_answered(
-        self, command: PJCommand, deadline: asyncio.Timeout, *, sha256_only: bool
+        self,
+        command: PJCommand,
+        deadline: asyncio.Timeout,
+        *,
+        sha256_only: bool,
     ) -> tuple[_Session, str]:
         """Send the command and read the line that answers it: on the kept connection if there is one, else a new one.
 
@@ -427,10 +438,12 @@ class PJLink:
 
         self._drop_session(session)
         if self._authentication is PJAuth.SHA256:
-            raise PJLinkNotSupportedError("SHA256 authentication not supported by the projector")
+            msg = "SHA256 authentication not supported by the projector"
+            raise PJLinkNotSupportedError(msg)
         if sha256_only:
             # The first try had its MD5 digest rejected, and the projector does not say yes to SHA256 either.
-            raise PJLinkAuthenticationError("authentication failed")
+            msg = "authentication failed"
+            raise PJLinkAuthenticationError(msg)
         # Assumed from now on, even if the new connection fails: a projector that cannot cope with the question
         # must not be asked again by every connection. If it was a SHA256 projector that missed it, the rejected
         # MD5 digest puts that right.
@@ -452,13 +465,14 @@ class PJLink:
         try:
             reader, writer = await asyncio.open_connection(self._address, self._port)
         except OSError as err:
-            raise PJLinkNoConnectionError(f"connection failed - {err}") from err
+            msg = f"connection failed - {err}"
+            raise PJLinkNoConnectionError(msg) from err
         LOGGER.debug("connected to %s:%s", self._address, self._port)
         session = _Session(reader, writer)
         # From here on, however the command ends, `_release_session` keeps or drops this connection.
         self._session = session
 
-        session.greeting = await self._read_line(session.reader)
+        session.greeting = await session.read_line()
         LOGGER.debug("received welcome/authentication message")
         return session
 
@@ -479,13 +493,12 @@ class PJLink:
 
         session.phase = _Phase.RESPONSE
         try:
-            return await self._read_line(session.reader)
+            return await session.read_line()
         except PJLinkConnectionClosedError as err:
             if not session.digest_sent or self._password_accepted:
                 raise
-            raise PJLinkAuthenticationError(
-                "projector closed the connection after the password was sent - the password is probably wrong"
-            ) from err
+            msg = "projector closed the connection after the password was sent - the password is probably wrong"
+            raise PJLinkAuthenticationError(msg) from err
 
     @staticmethod
     def _allow_time_to_reject_digest(deadline: asyncio.Timeout) -> None:
@@ -538,7 +551,8 @@ class PJLink:
         if md5_was_used and self._authentication is PJAuth.AUTO and not session.sha256_declined:
             # The projector never said it does not do SHA256: ask again (see `_transmit`).
             raise _Md5RejectedError
-        raise PJLinkAuthenticationError("authentication failed")
+        msg = "authentication failed"
+        raise PJLinkAuthenticationError(msg)
 
     def _should_ask_for_sha256(self) -> bool:
         """Decide whether a new connection should ask the projector for SHA256 (§5.1).
@@ -579,7 +593,7 @@ class PJLink:
                 LOGGER.debug("asking the projector for SHA256 security")
                 session.writer.write(SHA256_INQUIRY.encode("ascii"))
                 await session.writer.drain()
-                security_reply = await self._read_line(session.reader)
+                security_reply = await session.read_line()
         except (TimeoutError, PJLinkConnectionClosedError, PJLinkProtocolError, OSError):
             LOGGER.debug("no answer to the security level inquiry")
             return None
@@ -599,15 +613,15 @@ class PJLink:
             PJLinkProtocolError: The greeting is not a valid PJLink greeting.
             PJLinkAuthenticationError: The greeting requires a password that was not supplied.
         """
-        command_without_digest = command_line.encode(self._encoding)
+        command_without_digest = command_line.encode()
         session.authentication_method = None
         if session.sha256_nonce is not None and self._password is not None:
-            request_bytes = build_sha256_request(session.sha256_nonce, command_line, self._password, self._encoding)
+            request_bytes = build_sha256_request(session.sha256_nonce, command_line, self._password)
             session.sha256_nonce = None
             session.greeting = None
             session.authentication_method = PJAuth.SHA256
         elif session.greeting is not None:
-            request_bytes = build_md5_request(session.greeting, command_line, self._password, self._encoding)
+            request_bytes = build_md5_request(session.greeting, command_line, self._password)
             session.greeting = None
             session.authentication_method = PJAuth.MD5
         else:
@@ -622,7 +636,8 @@ class PJLink:
             session.writer.write(request_bytes)
             await session.writer.drain()
         except OSError as err:
-            raise PJLinkConnectionClosedError(f"connection error - {err}") from err
+            msg = f"connection error - {err}"
+            raise PJLinkConnectionClosedError(msg) from err
 
     @staticmethod
     async def _discard_unsolicited(session: _Session) -> None:
@@ -637,7 +652,8 @@ class PJLink:
         except TimeoutError:  # Before OSError, which it is a subclass of.
             return
         except OSError as err:
-            raise PJLinkConnectionClosedError(f"connection error - {err}") from err
+            msg = f"connection error - {err}"
+            raise PJLinkConnectionClosedError(msg) from err
         if unsolicited_bytes:
             LOGGER.debug("discarded unsolicited data from the projector: %r", unsolicited_bytes)
 
@@ -668,7 +684,9 @@ class PJLink:
             self._drop_session(session)
         elif self._persistent:
             self._idle_close_timer = asyncio.get_running_loop().call_later(
-                self._idle_timeout_seconds, self._close_idle_session, session
+                self._idle_timeout_seconds,
+                self._close_idle_session,
+                session,
             )
         else:
             self._session = None

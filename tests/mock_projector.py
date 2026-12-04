@@ -1,23 +1,45 @@
 """A mock PJLink projector for the tests.
 
 Provides a full socket stack so the client can be tested against a projector,
-including erroneous behaviour. See `PJLinkServerProtocol.when`.
+including erroneous behavior. See `PJLinkServerProtocol.when`.
 """
 
 import asyncio
 import contextlib
+import logging
 import socket
-from collections.abc import AsyncGenerator, Awaitable, Callable
-from typing import Any, cast
+from collections.abc import AsyncGenerator, Awaitable, Callable, Sequence
+from typing import TypedDict, Unpack, cast
 
 import aiopjlink2
+
+LOGGER = logging.getLogger(__name__)
 
 LOCALHOST = "127.0.0.1"
 
 
-def client_for(port: int, **options: Any) -> aiopjlink2.PJLink:
+class PJLinkOptions(TypedDict, total=False):
+    """Optional keyword arguments accepted by `PJLink`."""
+
+    password: str | None
+    timeout_seconds: float
+    persistent: bool
+    idle_timeout_seconds: float
+    authentication: aiopjlink2.PJAuth
+
+
+class SearchOptions(TypedDict, total=False):
+    """Optional keyword arguments accepted by `search`."""
+
+    duration_seconds: float
+    broadcast_address: str | Sequence[str]
+    port: int
+    local_address: str | None
+    local_port: int
+
+
+def client_for(port: int, **options: Unpack[PJLinkOptions]) -> aiopjlink2.PJLink:
     """A `PJLink` for the mock projector on `port` (no password unless `options` give one)."""
-    options.setdefault("password", None)
     return aiopjlink2.PJLink(address=LOCALHOST, port=port, **options)
 
 
@@ -25,14 +47,14 @@ def unused_port() -> int:
     """A port nothing listens on: asked from the OS and given back at once."""
     with socket.socket() as sock:
         sock.bind((LOCALHOST, 0))
-        return cast(int, sock.getsockname()[1])
+        return cast("int", sock.getsockname()[1])
 
 
 def unused_udp_port() -> int:
     """A local UDP port nothing is using: asked from the OS and given back at once."""
     with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as sock:
         sock.bind((LOCALHOST, 0))
-        return cast(int, sock.getsockname()[1])
+        return cast("int", sock.getsockname()[1])
 
 
 def ipv6_loopback_available() -> bool:
@@ -46,7 +68,7 @@ def ipv6_loopback_available() -> bool:
     return True
 
 
-async def search_all(**arguments: Any) -> list[aiopjlink2.SearchResult]:
+async def search_all(**arguments: Unpack[SearchOptions]) -> list[aiopjlink2.SearchResult]:
     """Run `aiopjlink2.search` to the end and return everything it found."""
     return [result async for result in aiopjlink2.search(**arguments)]
 
@@ -71,15 +93,14 @@ class PJLinkServerProtocol(asyncio.Protocol):
     """
     Provides a method for mocking a projector, including a full socket
     stack to provide a proper simulation of a projector for the client - including
-    erroneous behaviours.
+    erroneous behaviors.
 
     This class has some nuance - check it here.
     https://docs.python.org/3/library/asyncio-protocol.html
     """
 
-    def __init__(self, loop: asyncio.AbstractEventLoop, debug: bool = False) -> None:
+    def __init__(self, loop: asyncio.AbstractEventLoop) -> None:
         self.loop = loop
-        self.debug = debug
 
         # Sent as soon as a connection is established.
         self._opening_message: bytes | None = None
@@ -96,44 +117,38 @@ class PJLinkServerProtocol(asyncio.Protocol):
         # The server side of the current connection (set by `connection_made`).
         self.transport: asyncio.Transport
 
-    def client(self, **options: Any) -> aiopjlink2.PJLink:
+    def client(self, **options: Unpack[PJLinkOptions]) -> aiopjlink2.PJLink:
         """A `PJLink` connected to this mock projector. `options` are passed on to `PJLink`."""
         return client_for(self.port, **options)
 
     def _write(self, data: bytes) -> None:
-        if self.debug:
-            print("PJLinkServerProtocol SEND:", data)
+        LOGGER.debug("PJLinkServerProtocol SEND: %r", data)
         self.transport.write(data)
 
     def connection_made(self, transport: asyncio.BaseTransport) -> None:
-        self.transport = cast(asyncio.Transport, transport)
-        if self.debug:
-            peer = self.transport.get_extra_info("peername")
-            print("PJLinkServerProtocol CONNECTION_MADE:", peer)
+        self.transport = cast("asyncio.Transport", transport)
+        LOGGER.debug("PJLinkServerProtocol CONNECTION_MADE: %r", self.transport.get_extra_info("peername"))
         if self._opening_message:
             self._write(self._opening_message)
 
     def connection_lost(self, exc: Exception | None) -> None:
-        if self.debug:
-            peer = self.transport.get_extra_info("peername")
-            print("PJLinkServerProtocol CONNECTION_LOST:", peer)
+        LOGGER.debug("PJLinkServerProtocol CONNECTION_LOST: %r", self.transport.get_extra_info("peername"))
 
     def data_received(self, data: bytes) -> None:
-        if self.debug:
-            print("PJLinkServerProtocol RECV:", data)
+        LOGGER.debug("PJLinkServerProtocol RECV: %r", data)
 
         self._receive_buffer += data
         if self._receive_buffer.endswith(b"\r"):
             if not len(self._expected_events):
-                raise NoExpectationsError("mock projector got a message before it was told to expect data")
+                msg = "mock projector got a message before it was told to expect data"
+                raise NoExpectationsError(msg)
 
             expected = self._expected_events.pop(0)
 
             # A message other than the expected one is recorded for `when` to report, and the connection is
             # closed, which the client sees as a disconnection.
             if self._receive_buffer != expected.incoming:
-                if self.debug:
-                    print("PJLinkServerProtocol UNEXPECTED:", self._receive_buffer, "expected", expected.incoming)
+                LOGGER.debug("PJLinkServerProtocol UNEXPECTED: %r expected %r", self._receive_buffer, expected.incoming)
                 expected.receive_buffer_contents = self._receive_buffer[:]
                 self.loop.call_soon_threadsafe(expected.received.set)
                 self._receive_buffer = b""
@@ -150,7 +165,10 @@ class PJLinkServerProtocol(asyncio.Protocol):
 
     @contextlib.asynccontextmanager
     async def when(
-        self, incoming: bytes, respond_with: bytes, within_seconds: float = 1
+        self,
+        incoming: bytes,
+        respond_with: bytes,
+        within_seconds: float = 1,
     ) -> AsyncGenerator["ExpectedEvent", None]:
         """
         When the projector receives an incoming message, it should respond with
@@ -171,34 +189,36 @@ class PJLinkServerProtocol(asyncio.Protocol):
             # The projector hangs up on a message it did not expect. A client that reconnects after a
             # hang-up (see `aiopjlink2.client`) does not see an error, so check the message here as well.
             if expected.receive_buffer_contents != expected.incoming:
-                raise UnexpectedClientMessageError(
+                msg = (
                     f"projector expected {expected.incoming!r} from the client "
                     f"but got {expected.receive_buffer_contents!r}"
                 )
+                raise UnexpectedClientMessageError(msg)
 
         except asyncio.exceptions.TimeoutError as err:
             # No complete message arrived from the client in time.
             if not expected.receive_buffer_contents:
-                raise NoClientMessageError(
-                    f"projector recieved no data from client (within={expected.timeout_seconds}s)"
-                ) from err
+                msg = f"projector recieved no data from client (within={expected.timeout_seconds}s)"
+                raise NoClientMessageError(msg) from err
 
         except aiopjlink2.PJLinkConnectionClosedError:
             # The mock hangs up on a message it did not expect (see `data_received`).
             if expected.receive_buffer_contents != expected.incoming:
-                raise UnexpectedClientMessageError(
+                msg = (
                     f"projector expected {expected.incoming!r} from the client "
                     f"but got {expected.receive_buffer_contents!r}"
-                ) from None
+                )
+                raise UnexpectedClientMessageError(msg) from None
 
         except aiopjlink2.PJLinkAuthenticationError:
             # A wrong password makes a projector hang up (or send ERRA). If the message was not the one
             # the test expected, that is a test bug; otherwise let the test case see the error.
             if expected.receive_buffer_contents != expected.incoming:
-                raise UnexpectedClientMessageError(
+                msg = (
                     f"projector expected {expected.incoming!r} from the client "
                     f"but got {expected.receive_buffer_contents!r}"
-                ) from None
+                )
+                raise UnexpectedClientMessageError(msg) from None
             raise
 
         finally:
@@ -220,7 +240,9 @@ class ExpectedEvent:
 
 @contextlib.asynccontextmanager
 async def mock_tcp_pjlink(
-    host: str = LOCALHOST, port: int = 0, password: str | None = None
+    host: str = LOCALHOST,
+    port: int = 0,
+    password: str | None = None,
 ) -> AsyncGenerator[PJLinkServerProtocol, None]:
     """A mock projector on a free port (`port=0`: the OS picks one, so tests do not collide with anything)."""
     loop = asyncio.get_running_loop()
@@ -236,7 +258,7 @@ async def mock_tcp_pjlink(
 
 @contextlib.asynccontextmanager
 async def mock_client_server_noauth(
-    **client_options: Any,
+    **client_options: Unpack[PJLinkOptions],
 ) -> AsyncGenerator[tuple[PJLinkServerProtocol, aiopjlink2.PJLink], None]:
     """A mock projector without authentication and a client connected to it.
 
@@ -257,7 +279,7 @@ class RawServer:
     def __init__(self, server: asyncio.Server) -> None:
         self.port: int = server.sockets[0].getsockname()[1]
 
-    def client(self, **options: Any) -> aiopjlink2.PJLink:
+    def client(self, **options: Unpack[PJLinkOptions]) -> aiopjlink2.PJLink:
         """A `PJLink` connected to this server. `options` are passed on to `PJLink`."""
         return client_for(self.port, **options)
 
@@ -268,7 +290,7 @@ async def raw_tcp_server(
     host: str = LOCALHOST,
     port: int = 0,
 ) -> AsyncGenerator[RawServer, None]:
-    """A bare-bones server for misbehaviour the mock projector can't simulate
+    """A bare-bones server for misbehavior the mock projector can't simulate
     (e.g. hanging up in the middle of a command). `handler(reader, writer)` is
     called for every connection. Like `mock_tcp_pjlink` it listens on a free port.
     """

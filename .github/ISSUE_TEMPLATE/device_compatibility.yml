@@ -1,0 +1,33 @@
+name: Projector Compatibility / Protocol Quirk
+description: Report a projector model that behaves unexpectedly with standard PJLink commands
+title: "[Device]: "
+labels: ["compatibility"]
+body:
+  - type: input
+    id: device
+    attributes:
+      label: Projector Manufacturer & Model
+      placeholder: "e.g., NEC PA804UL, Panasonic PT-RZ970"
+    validations:
+      required: true
+
+  - type: dropdown
+    id: pjlink_class
+    attributes:
+      label: Supported PJLink Class
+      options:
+        - Class 1
+        - Class 2
+        - Both / Auto-negotiated
+        - Unknown
+    validations:
+      required: true
+
+  - type: textarea
+    id: behavior
+    attributes:
+      label: Observed Behavior & Raw Commands
+      description: Which PJLink commands (`POWR`, `INPT`, `AVMT`, `ERST`, `LAMP`, `INST`, Class 2 commands, etc.) failed or returned unexpected payloads?
+      render: text
+    validations:
+      required: true
