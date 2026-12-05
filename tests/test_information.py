@@ -21,7 +21,7 @@ class InfoGroup(unittest.IsolatedAsyncioTestCase):
             # No version provided.
             async with server.when(b"%2SVER ?\r", respond_with=b"%2SVER=\r"):
                 version = await client.info.software_version()
-                assert not version
+                assert version is None
 
     @staticmethod
     async def test_serial_number() -> None:
@@ -35,7 +35,7 @@ class InfoGroup(unittest.IsolatedAsyncioTestCase):
             # No serial number provided.
             async with server.when(b"%2SNUM ?\r", respond_with=b"%2SNUM=\r"):
                 serial_number = await client.info.serial_number()
-                assert not serial_number
+                assert serial_number is None
 
     @staticmethod
     async def test_pjlink_class() -> None:
@@ -74,7 +74,7 @@ class InfoGroup(unittest.IsolatedAsyncioTestCase):
 
             # Test no extra info.
             async with server.when(b"%1INFO ?\r", respond_with=b"%1INFO=\r"):
-                assert not await client.info.other_information()
+                assert await client.info.other_information() is None
 
     @staticmethod
     async def test_product_name() -> None:
@@ -86,7 +86,7 @@ class InfoGroup(unittest.IsolatedAsyncioTestCase):
 
             # Test no extra info.
             async with server.when(b"%1INF2 ?\r", respond_with=b"%1INF2=\r"):
-                assert not await client.info.product_name()
+                assert await client.info.product_name() is None
 
     @staticmethod
     async def test_manufacturer_name() -> None:
@@ -98,7 +98,7 @@ class InfoGroup(unittest.IsolatedAsyncioTestCase):
 
             # Test no extra info.
             async with server.when(b"%1INF1 ?\r", respond_with=b"%1INF1=\r"):
-                assert not await client.info.manufacturer_name()
+                assert await client.info.manufacturer_name() is None
 
     @staticmethod
     async def test_projector_name() -> None:
@@ -110,4 +110,4 @@ class InfoGroup(unittest.IsolatedAsyncioTestCase):
 
             # Test no extra info.
             async with server.when(b"%1NAME ?\r", respond_with=b"%1NAME=\r"):
-                assert not await client.info.projector_name()
+                assert await client.info.projector_name() is None
